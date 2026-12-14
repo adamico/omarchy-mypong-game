@@ -1,0 +1,6 @@
+#!/bin/sh
+# Every script parses and every test passes; prints only what fails.
+set -e
+cd "$(dirname "$0")/.."
+for f in src/*.js; do node --check "$f"; done
+node --test --test-reporter=dot test/
