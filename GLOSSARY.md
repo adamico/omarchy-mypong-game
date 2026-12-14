@@ -70,6 +70,10 @@ _Avoid_: Sudden death, tiebreak, overtime
 The run of Returns from a Serve until the Ball leaves the Court, or in the Playground meets an end Wall; the Ball gets faster with every Smash, and only then, by more the further the Paddle was wound up.
 _Avoid_: Volley, exchange
 
+**Speed step**:
+How much a Rally has sped up past a Serve's speed: a Smash adds half a step, one step or a step and a half, by how far the Paddle was wound up. In the Playground the steps are set by hand.
+_Avoid_: Smashes (as a count of speed), level, gear
+
 **Rally length**:
 The number of Returns made so far in the current Rally, by both players together; shown on the Court during the Rally and kept after the Miss, so players can see what the Rally is worth in Points.
 _Avoid_: Return chain, combo, streak, hit count
@@ -83,7 +87,7 @@ How well the CPU opponent plays: Rookie, Club, Pro or Champion, each reacting fa
 _Avoid_: Difficulty, skill, AI level, Ace (an Ace is a Serve)
 
 **Shot**:
-What the CPU opponent decides to play as the Ball comes at it: a plain Return, a Smash, a Placed shot or a Ricochet.
+What the CPU opponent decides to play as the Ball comes at it: a Plain Return, a Smash, a Placed shot or a Ricochet.
 _Avoid_: Move, play, tactic
 
 **Placed shot**:
@@ -132,9 +136,9 @@ _Avoid_: Back, rear half
 The other half of a turned Paddle, leaning towards the Net; in a Swing it moves away from the Net, giving way under the Ball.
 _Avoid_: Front half
 
-**Block**:
-A Return made off a Paddle in a Twist, with Fire still held: the Ball leaves orthogonal to the turned face.
-_Avoid_: Guard, parry, angled shot
+**Plain Return**:
+Any Return off a Paddle's face that is neither a Smash nor a Block: upright, held in a Twist, or settling after a Swing. Its segment and English set its angle, counted from the face as it is turned.
+_Avoid_: Upright Return, normal hit
 
 **Smash**:
 A Return made in a Swing's forward swing off the Backward half: the Ball leaves orthogonal to the Paddle's face, and the Rally gets faster for the rest of the Rally, by more the further the Paddle was wound up.
@@ -144,12 +148,12 @@ _Avoid_: Super hit, power shot, spike
 How a Smashed Ball looks until it next touches a Paddle or leaves the Court: burning and flickering, with a fire trail behind it.
 _Avoid_: Flame mode, burning ball, power-up
 
-**Mishit**:
-A Return made in a Swing's forward swing off the Forward half, which gives way and soaks up the Ball's energy: the Ball leaves orthogonal to the Paddle's face at a fraction of the speed it arrived at, never slower than a Serve, until it next touches a Paddle. A Mishit of a Smash cancels the Smash, though the Rally keeps the speed that Smash gave it.
-_Avoid_: Miss (the Ball leaving the Court), dud, soft shot, drop shot
+**Block**:
+A Return made in a Swing's forward swing off the Forward half, which gives way and soaks up the Ball's energy: the Ball leaves orthogonal to the Paddle's face at a fraction of the speed it arrived at, never slower than a Serve, until it next touches a Paddle. A Block of a Smash cancels the Smash, though the Rally keeps the speed that Smash gave it.
+_Avoid_: Mishit, Miss (the Ball leaving the Court), dud, soft shot, drop shot, guard, parry
 
 **Stagger**:
-A Paddle locked upright for a few moments, unable to move or Twist, after a Smash fast enough meets it with anything but a Smash or a Mishit; the Ball still goes back.
+A Paddle locked upright for a few moments, unable to move or Twist, after a Smash fast enough meets it with a Plain Return or its side; only a Smash or a Block answers one without it. The Ball still goes back.
 _Avoid_: Stun, recoil, jolt
 
 ## Input
@@ -165,5 +169,5 @@ All of the game's Sound effects, which players can turn off and on again at any 
 _Avoid_: Audio, volume, mute
 
 **Sound effect**:
-A short sound marking one event of play (a Return, Wall bounce, Miss, Ace, Twist, Smash, Mishit, Stagger or Serve).
+A short sound marking one event of play (a Return, Wall bounce, Miss, Ace, Twist, Smash, Block, Stagger or Serve).
 _Avoid_: SFX (in prose), beep, jingle
