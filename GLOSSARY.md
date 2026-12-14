@@ -122,11 +122,15 @@ _Avoid_: Spin, curve
 
 **Twist**:
 The Paddle wound up on the spot while its player holds Fire: it stops moving and turns, a little more each moment up to a limit, so its face points up or down, whichever way the player pointed it when the Twist began, with a key or a flick of the mouse; pointed neither way there is no Twist. Releasing Fire swings it back upright.
-_Avoid_: Twist the pad, tilt, windup (for the whole move), super hit, power shot
+_Avoid_: Twist the pad, tilt, windup or Twist (for the whole move, a Stroke), super hit, power shot
 
 **Swing**:
 The Paddle swinging back through upright and past it, further the more it was wound up, then settling upright, after its player releases Fire from a Twist.
 _Avoid_: Release, unwind
+
+**Stroke**:
+One Twist and the Swing that follows it, from Fire pressed with a direction until the Paddle settles upright. A Stagger cuts it short and blocks the next one until it ends.
+_Avoid_: Windup, move, swing (for the whole move)
 
 **Backward half**:
 The half of a turned Paddle on the side its face is turned to, leaning away from the Net; in a Swing it moves towards the Net, into the Ball.

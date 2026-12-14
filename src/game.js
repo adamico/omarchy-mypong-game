@@ -7,7 +7,6 @@ const HALF_W = 16, HALF_H = 9.6, R = 0.4, PH = 2.1, PW = 0.8;
 const PADDLE_X = 14, FACE = PADDLE_X - PW / 2;
 const PADDLE_SPEED = 15, PADDLE_ACCEL = 190;
 const PADDLE_MAX_Z = HALF_H - PH;
-const OVERSHOOT = [0, 0.6, 2.0, 4.5];
 // The face's slope at a continuous Twist amount (0-3 steps), between TWIST_SLOPE's steps; past 3 steps,
 // only in a big overshoot, it carries on at the last steps' rate.
 function slopeAt(amount) {
@@ -17,10 +16,10 @@ function slopeAt(amount) {
   return THREE.MathUtils.lerp(TWIST_SLOPE[i], TWIST_SLOPE[i + 1], a - i);
 }
 // A Paddle's signed Twist now, in steps: positive turned towards its face, negative in the overshoot.
-const twistNow = p => p.twist === 'twist' ? p.step : p.twist === 'swing' || p.twist === 'settle' ? p.t : 0;
+const twistNow = p => p.stroke.amount;
 // A Paddle's turn on the Court now (radians about the vertical, as its model is turned): the collisions, the
 // face test and the hitboxes all use this, so they match the Paddle as drawn.
-const rotSim = p => { const a = twistNow(p); return (p.side < 0 ? -p.face : p.face) * Math.sign(a) * Math.atan(slopeAt(Math.abs(a))) * 1.6; };
+const rotSim = p => { const a = twistNow(p); return (p.side < 0 ? -p.stroke.face : p.stroke.face) * Math.sign(a) * Math.atan(slopeAt(Math.abs(a))) * 1.6; };
 // A Court point in a Paddle's own frame (x across it, z along it), for the Paddle at centre z pz turned rot.
 function toPaddle(p, x, z, pz, rot) {
   const dx = x - p.side * PADDLE_X, dz = z - pz, c = Math.cos(rot), sn = Math.sin(rot);
@@ -31,10 +30,7 @@ function fromPaddle(p, lx, lz) {
   return [p.side * PADDLE_X + lx * c + lz * sn, p.z - lx * sn + lz * c];
 }
 const fmtSteps = n => Number.isInteger(n) ? String(n) : n.toFixed(1);
-const TWIST_SLOPE = [0, 0.12, 0.25, 0.36], TWIST_STEP_T = 0.08, SWING_STEP_T = 0.04, STAGGER_T = 0.5;
-// The Swing's pace in steps a second, growing with the wind-up: every Swing then takes as long, so a big
-// wind-up must be let go as late as a flick and cannot be prepared early.
-const swingRate = p => Math.max(1, p.wound) / SWING_STEP_T;
+const TWIST_SLOPE = [0, 0.12, 0.25, 0.36], STAGGER_T = 0.5;
 const SMASH_HITSTOP = 0.03;
 const SERVE_PAUSE = 1, OUT_PAUSE = 0.8;
 const PLAYGROUND_SERVE_PAUSE = 0.35;
@@ -76,7 +72,7 @@ const locked = () => document.pointerLockElement === renderer.domElement;
 function followPointer(event) {
   mouseLive = true;
   const held = paddles?.[mouseFor === 2 ? 1 : 0];
-  if (locked() && held?.twist === 'upright') lockZ = THREE.MathUtils.clamp(lockZ + event.movementY * (HALF_H * 2) / (innerHeight * 0.75), -PADDLE_MAX_Z, PADDLE_MAX_Z);
+  if (locked() && held?.stroke.upright) lockZ = THREE.MathUtils.clamp(lockZ + event.movementY * (HALF_H * 2) / (innerHeight * 0.75), -PADDLE_MAX_Z, PADDLE_MAX_Z);
 }
 addEventListener('pointermove', followPointer);
 document.addEventListener('pointerlockchange', () => {

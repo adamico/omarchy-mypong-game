@@ -6,7 +6,7 @@ function reset() {
   backdropStage = -1;
   rally = newRally();
   serveTo = -1;
-  for (const p of paddles) Object.assign(p, { z: 0, vz: 0, dir: 0, fire: false, prevFire: true, twist: 'upright', step: 0, wound: 0, t: 0, timer: 0, pending: false, squash: 0, give: 0, stagFlash: 0 });
+  for (const p of paddles) { Object.assign(p, { z: 0, vz: 0, dir: 0, fire: false, squash: 0, give: 0, stagFlash: 0 }); p.stroke.reset(); }
   for (const p of paddles) cpuReset(p);
   ball = { x: 0, z: 0, vx: 0, vz: 0 };
   hitstop = 0;
@@ -96,51 +96,26 @@ function readInput() {
   });
 }
 
-// The Twist: a new press of Fire with up or down turns the Paddle that way and freezes it, a step more every
-// TWIST_STEP_T up to 3. Letting go Swings it through upright to an OVERSHOOT that grows faster than the wind-up,
-// then it settles at half the Swing's pace, so the overshoot reads.
+// A Paddle's step: its Stroke (stroke.js) first, with the Sound effects it reports, then, only if it was and still
+// is upright, its movement along its end of the Court.
 function paddleUpdate(p, dt) {
-  const newPress = p.fire && !p.prevFire;
-  p.prevFire = p.fire;
-  if (p.twist === 'stagger') {
-    p.vz = 0; p.timer -= dt;
-    if (p.timer <= 0) { p.twist = 'upright'; p.pending = false; }
-  } else if (p.twist === 'upright') {
-    if (newPress) p.pending = true;
-    if (!p.fire) p.pending = false;
-    if (p.pending && p.dir) {
-      Object.assign(p, { twist: 'twist', face: p.dir, step: 1, timer: TWIST_STEP_T, vz: 0, pending: false });
-      sound(170, 0.06, 'sawtooth', 240, 0.05);
-      return;
-    }
-    if (p.aim !== undefined) {
-      const move = p.aim - p.z;
-      p.z += move; p.vz = move / dt;
-      return;
-    }
-    if (!p.dir || Math.sign(p.vz) !== p.dir) p.vz = 0;
-    const top = PADDLE_SPEED * (p.hustle ?? 1);
-    if (p.dir) p.vz = THREE.MathUtils.clamp(p.vz + p.dir * PADDLE_ACCEL * dt, -top, top);
-    const z = THREE.MathUtils.clamp(p.z + p.vz * dt, -PADDLE_MAX_Z, PADDLE_MAX_Z);
-    if (z !== p.z + p.vz * dt) p.vz = 0;
-    p.z = z;
-  } else if (p.twist === 'twist') {
-    p.vz = 0;
-    if (p.fire) {
-      p.timer -= dt;
-      if (p.timer <= 0 && p.step < 3) { p.step++; p.timer = TWIST_STEP_T; sound(170 + p.step * 40, 0.04, 'sawtooth', 240 + p.step * 40, 0.04); }
-    } else {
-      p.twist = 'swing'; p.wound = p.step; p.t = p.step;
-      noise(0.08, 0.08, 4000);
-    }
-  } else if (p.twist === 'swing') {
-    p.vz = 0; p.t -= dt * swingRate(p);
-    const peak = -OVERSHOOT[Math.max(1, p.wound)];
-    if (p.t <= peak) { p.t = peak; p.twist = 'settle'; }
-  } else if (p.twist === 'settle') {
-    p.vz = 0; p.t += dt * swingRate(p) / 2;
-    if (p.t >= 0) { p.t = 0; p.step = 0; p.twist = 'upright'; p.pending = false; }
+  const wasUpright = p.stroke.upright;
+  const { began, stepped, swung } = p.stroke.step(p.fire, p.dir, dt);
+  if (began) sound(170, 0.06, 'sawtooth', 240, 0.05);
+  if (stepped) sound(170 + stepped * 40, 0.04, 'sawtooth', 240 + stepped * 40, 0.04);
+  if (swung) noise(0.08, 0.08, 4000);
+  if (!wasUpright || !p.stroke.upright) { p.vz = 0; return; }
+  if (p.aim !== undefined) {
+    const move = p.aim - p.z;
+    p.z += move; p.vz = move / dt;
+    return;
   }
+  if (!p.dir || Math.sign(p.vz) !== p.dir) p.vz = 0;
+  const top = PADDLE_SPEED * (p.hustle ?? 1);
+  if (p.dir) p.vz = THREE.MathUtils.clamp(p.vz + p.dir * PADDLE_ACCEL * dt, -top, top);
+  const z = THREE.MathUtils.clamp(p.z + p.vz * dt, -PADDLE_MAX_Z, PADDLE_MAX_Z);
+  if (z !== p.z + p.vz * dt) p.vz = 0;
+  p.z = z;
 }
 
 // One rules step. It first keeps where things were, so draw() can blend towards the new spot by how far the
@@ -213,7 +188,8 @@ function playgroundKeys() {
   for (const [i, action] of [[0, 'one'], [1, 'two']]) if (wasPressed(action)) {
     ctrl[i] = CTRL_NEXT[ctrl[i]];
     const p = paddles[i];
-    Object.assign(p, { dir: 0, vz: 0, fire: false, prevFire: true, twist: 'upright', step: 0, pending: false });
+    Object.assign(p, { dir: 0, vz: 0, fire: false });
+    p.stroke.reset();
     cpuReset(p);
     notice(`${i ? 'ORANGE' : 'CYAN'}: ${ctrl[i].toUpperCase()}`);
     tagT[i] = INTRO_T;
@@ -344,7 +320,7 @@ function moveBall(dt) {
 }
 
 function staggerPaddle(p) {
-  Object.assign(p, { twist: 'stagger', step: 0, t: 0, timer: STAGGER_T, stagFlash: STAGGER_T, pending: false });
+  p.stroke.stagger(STAGGER_T); p.stagFlash = STAGGER_T;
   sound(90, 0.45, 'square', 55, 0.12); shake = Math.max(shake, 0.5);
 }
 
@@ -353,8 +329,8 @@ function staggerPaddle(p) {
 // the hit.
 function hit(p, along) {
   const outcome = rally.faceReturn({
-    player: p.side < 0 ? 0 : 1, at: along / (PH + R), swinging: p.twist === 'swing', face: p.face,
-    wound: p.wound, paddleVz: p.vz, faceAngle: p.side * rotSim(p), incoming: Math.abs(ball.vx),
+    player: p.side < 0 ? 0 : 1, at: along / (PH + R), swinging: p.stroke.swinging, face: p.stroke.face,
+    wound: p.stroke.wound, paddleVz: p.vz, faceAngle: p.side * rotSim(p), incoming: Math.abs(ball.vx),
   });
   const { kind, wound } = outcome;
   p.lastTouch = kind;

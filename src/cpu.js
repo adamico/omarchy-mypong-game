@@ -109,17 +109,17 @@ function cpuThink(p) {
     if (c.plan !== 'roll' && phase === 'rally') cpuSent(p);
     if (c.plan !== 'roll' || c.recover === undefined) c.recover = random() < cpuStats(p).recover;
     c.plan = 'roll'; p.fire = false; p.hustle = c.hustle ?? 1;
-    p.dir = c.recover && phase === 'rally' && p.twist === 'upright' ? cpuSteer(p, 0, 0.6) : 0;
+    p.dir = c.recover && phase === 'rally' && p.stroke.upright ? cpuSteer(p, 0, 0.6) : 0;
     return;
   }
   if (c.plan === 'roll') cpuPlan(p);
   p.hustle = c.hustle;
   if (c.react > 0) { c.react -= STEP; p.dir = 0; return; }
-  if (p.twist === 'stagger') { p.dir = 0; p.fire = false; return; }
+  if (p.stroke.staggered) { p.dir = 0; p.fire = false; return; }
   const face = cpuRead(c, s * (FACE - R));
   if (c.plan === 'smash') return cpuSmash(p, c, face);
   p.fire = false;
-  if (p.twist !== 'upright') { p.dir = 0; return; }
+  if (!p.stroke.upright) { p.dir = 0; return; }
   if (c.plan === 'place') {
     if (c.drive && face.t <= CPU_DRIVE_T) { p.dir = c.drive; p.hustle = 1; return; }
     p.dir = cpuSteer(p, face.z - c.rel - c.drive * cpuDriveDistance(CPU_DRIVE_T), c.tight);
@@ -140,8 +140,8 @@ function cpuThink(p) {
 // Too late to wind up, it meets the Ball with a Plain Return.
 function cpuSmash(p, c, face) {
   p.dir = 0;
-  if (p.twist === 'twist') { if (face.t <= CPU_SWING_LEAD) p.fire = false; return; }
-  if (p.twist !== 'upright') return;
+  if (p.stroke.twisting) { if (face.t <= CPU_SWING_LEAD) p.fire = false; return; }
+  if (!p.stroke.upright) return;
   p.fire = false;
   if (face.t <= CPU_SWING_LEAD) { c.plan = 'plain'; c.rel = 0; return; }
   const spot = face.z - c.twistTo * PH / 2;

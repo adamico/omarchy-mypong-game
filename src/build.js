@@ -64,8 +64,8 @@ function makePaddle(side, colour) {
   });
   group.position.set(side * PADDLE_X, 0.45, 0);
   scene.add(group);
-  return { side, colour: new THREE.Color(colour), group, lean, body, marks, z: 0, vz: 0, dir: 0, fire: false, prevFire: false,
-    twist: 'upright', step: 0, timer: 0, face: 0, pending: false, squash: 0, give: 0, stagFlash: 0, angle: 0,
+  return { side, colour: new THREE.Color(colour), group, lean, body, marks, z: 0, vz: 0, dir: 0, fire: false,
+    stroke: newStroke(), squash: 0, give: 0, stagFlash: 0, angle: 0,
     cpu: { plan: 'roll', react: 0 } };
 }
 

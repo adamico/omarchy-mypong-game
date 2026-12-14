@@ -92,13 +92,13 @@ function drawHitboxes() {
     p.hitBody.visible = on;
     p.hitBody.position.set(p.side * PADDLE_X, HIT_Y, p.z);
     p.hitBody.rotation.y = rotSim(p);
-    const smashZone = p.twist === 'twist' || p.twist === 'swing';
+    const smashZone = p.stroke.twisting || p.stroke.swinging;
     for (const face of p.hitFace) {
       face.visible = on;
       face.position.set(p.side * PADDLE_X, HIT_Y, p.z);
       face.rotation.y = rotSim(p);
-      face.material.color.copy(!smashZone || face.userData.end === p.face ? HIT_RED : HIT_RED_DIM);
-      face.material.opacity = !smashZone ? 0.95 : face.userData.end === p.face ? 1 : 0.5;
+      face.material.color.copy(!smashZone || face.userData.end === p.stroke.face ? HIT_RED : HIT_RED_DIM);
+      face.material.opacity = !smashZone ? 0.95 : face.userData.end === p.stroke.face ? 1 : 0.5;
     }
   });
   ballBox.visible = ballMesh.visible;
@@ -190,8 +190,8 @@ function draw(dt, alpha = 1) {
   for (const p of paddles) {
     const amount = twistNow(p);
     const target = Math.sign(amount) * Math.atan(slopeAt(Math.abs(amount))) * 1.6;
-    p.angle = THREE.MathUtils.damp(p.angle, target, p.twist === 'twist' ? 30 : 160, dt);
-    p.lean.rotation.y = (p.side < 0 ? -p.face : p.face) * p.angle;
+    p.angle = THREE.MathUtils.damp(p.angle, target, p.stroke.twisting ? 30 : 160, dt);
+    p.lean.rotation.y = (p.side < 0 ? -p.stroke.face : p.stroke.face) * p.angle;
     if (live) { p.squash = Math.max(0, p.squash - dt * 5); p.give = Math.max(0, p.give - dt * 5); p.stagFlash = Math.max(0, p.stagFlash - dt); }
     const sq = Math.min(1, p.squash);
     const pt = introT - INTRO_PADDLE_AT, pop = easeOutBack(pt / INTRO_PADDLE_POP), grow = easeOutBack((pt - INTRO_PADDLE_POP) / INTRO_PADDLE_GROW);
@@ -202,16 +202,16 @@ function draw(dt, alpha = 1) {
     glow.scale.y = THREE.MathUtils.lerp(ballLen, 1, grow);
     for (const mark of p.marks) { mark.scale.z = Math.max(0.001, grow); mark.position.z = mark.userData.end * PH * 0.4 * grow; mark.visible = grow > 0.05; }
     p.body.scale.set(1 + sq * 0.35, 1 - sq * 0.12, 1 + sq * 0.35);
-    const tremble = p.twist === 'stagger' ? Math.sin(clockT * 90) * 0.08 : 0;
+    const tremble = p.stroke.staggered ? Math.sin(clockT * 90) * 0.08 : 0;
     p.group.position.set(p.side * PADDLE_X + p.side * p.give * 0.3 + tremble, 0.45, lerp(p.pz, p.z));
     p.body.material.emissive.copy(p.colour);
     if (p.stagFlash > 0 && Math.floor(clockT * 25) % 2) p.body.material.emissive.copy(C('red'));
-    const turned = p.twist === 'twist' || p.twist === 'swing';
-    const swinging = turned || p.twist === 'settle';
+    const turned = p.stroke.twisting || p.stroke.swinging;
+    const swinging = !p.stroke.upright && !p.stroke.staggered;
     p.body.userData.dim = THREE.MathUtils.damp(p.body.userData.dim ?? 0, swinging ? 1 : 0, 20, dt);
     p.body.material.emissiveIntensity = ((DARK ? 0.055 : 0.015) + sq * 0.1) * (1 - p.body.userData.dim * 0.75);
     for (const mark of p.marks) {
-      const hot = turned && mark.userData.end === p.face, cold = turned && !hot;
+      const hot = turned && mark.userData.end === p.stroke.face, cold = turned && !hot;
       const m = mark.material;
       m.userData.heat = THREE.MathUtils.damp(m.userData.heat ?? 0, hot ? 1 : cold ? -1 : 0, 20, dt);
       const h = m.userData.heat;
