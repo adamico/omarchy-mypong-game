@@ -13,7 +13,7 @@
 // Its names all start with cpu or CPU_: every file shares one global scope (ADR-0010).
 // =============================================================================
 
-// The CPU levels, weakest first; ADAPTIVE (level 4) plays between them by cpuSkill and learns the player.
+// The CPU levels, weakest first; ADAPTIVE (level 4) plays between them by its skill (adaptive.js) and learns its opponent.
 // Each level is at least as good as the one before at every number, and plays every Shot more often.
 //   react      seconds before it starts to move for a Ball
 //   misread    how far off its read of the Ball's arrival can be, early on (it firms up as the Ball nears)
@@ -41,9 +41,6 @@ const CPU_DRIVE_T = 0.18;
 // over the Net steep and fast. CPU_RICOCHET_TOUCH is how far from the Paddle's centre the Ball is touched there.
 const CPU_RICOCHET_GAP = 0.5, CPU_RICOCHET_AT = 0.45;
 const CPU_RICOCHET_TOUCH = PH - PW / 2 + Math.sqrt((R + PW / 2) ** 2 - CPU_RICOCHET_AT ** 2);
-// ADAPTIVE: its skill moves up this much (in levels) each time it Misses, down each time the player does;
-// an Ace moves it CPU_ACE_WEIGHT times as far
-const CPU_SKILL_STEP = 0.25, CPU_ACE_WEIGHT = 1.5;
 // a change of ADAPTIVE's level is told this long after the Miss, once the Points have popped
 const CPU_NEWS_DELAY = 0.45;
 
@@ -58,31 +55,29 @@ const cpuDriveDistance = t => cpuDrive(t).z;
 const cpuDriveTime = d => cpuDrive(Infinity, d).t;
 
 let cpuLevel = Number.isInteger(saved.get('cpuLevel', 1)) ? THREE.MathUtils.clamp(saved.get('cpuLevel', 1), 0, CPU_ADAPTIVE) : 1;
-let cpuSkill = THREE.MathUtils.clamp(Number(saved.get('cpuSkill', 1)) || 0, 0, CPU_LEVELS.length - 1);
 let cpuNews = null;   // { text, t }: a level change waiting to be told
-// what ADAPTIVE has learnt of the player, kept from one visit to the next: per Shot and per side (the Ball sent
-// above or below them), [tries, the player's Misses from it]
-const CPU_SHOTS = ['plain', 'smash', 'place', 'ricochet'];
-function cpuFreshBook() { return { shot: Object.fromEntries(CPU_SHOTS.map(k => [k, [0, 0]])), side: { up: [0, 0], down: [0, 0] } }; }
-let cpuBook = (() => {
-  const book = saved.get('cpuBook', null), fresh = cpuFreshBook();
-  const ok = pair => Array.isArray(pair) && pair.length === 2 && pair.every(n => Number.isFinite(n) && n >= 0);
-  if (!book || typeof book !== 'object') return fresh;
-  for (const k of CPU_SHOTS) if (ok(book.shot?.[k])) fresh.shot[k] = book.shot[k];
-  for (const k of ['up', 'down']) if (ok(book.side?.[k])) fresh.side[k] = book.side[k];
-  return fresh;
-})();
+// the ADAPTIVE a player faces, kept from one visit to the next
+const cpuSavedAdaptive = newAdaptive({
+  skill: saved.get('cpuSkill', 1), book: saved.get('cpuBook', null), top: CPU_LEVELS.length - 1,
+  save: (skill, book) => { saved.set('cpuSkill', skill); saved.set('cpuBook', book); },
+});
 
-// the level's numbers now: ADAPTIVE blends the two fixed levels either side of its skill
-function cpuStats() {
-  if (cpuLevel < CPU_ADAPTIVE) return CPU_LEVELS[cpuLevel];
-  const i = Math.min(CPU_LEVELS.length - 2, Math.floor(cpuSkill)), f = cpuSkill - i, a = CPU_LEVELS[i], b = CPU_LEVELS[i + 1];
+// The Adaptive state whose skill sets a Paddle's play: its own (the CPU opponent of a one-player Match, a side
+// of Attract mode), else at the ADAPTIVE level the saved one, read only (the Playground); null for a fixed level.
+const cpuAdaptiveOf = p => p?.cpu?.adaptive ?? (cpuLevel === CPU_ADAPTIVE ? cpuSavedAdaptive : null);
+// the level's numbers now: an Adaptive one blends the two fixed levels either side of its skill
+function cpuStats(p) {
+  const adaptive = cpuAdaptiveOf(p);
+  if (!adaptive) return CPU_LEVELS[cpuLevel];
+  const skill = adaptive.skill, i = Math.min(CPU_LEVELS.length - 2, Math.floor(skill)), f = skill - i, a = CPU_LEVELS[i], b = CPU_LEVELS[i + 1];
   const out = {};
   for (const k in a) out[k] = typeof a[k] === 'number' ? a[k] + (b[k] - a[k]) * f : a[k];
-  out.name = CPU_LEVELS[Math.round(cpuSkill)].name;
+  out.name = CPU_LEVELS[Math.round(skill)].name;
   return out;
 }
-const cpuLabel = () => cpuLevel < CPU_ADAPTIVE ? CPU_LEVEL_NAMES[cpuLevel] : `ADAPTIVE (${cpuStats().name} ${cpuSkill.toFixed(1)})`;
+const cpuLabel = () => cpuLevel < CPU_ADAPTIVE ? CPU_LEVEL_NAMES[cpuLevel] : `ADAPTIVE (${cpuStats().name} ${cpuSavedAdaptive.skill.toFixed(1)})`;
+// a side's tag in Attract mode: its level as it adapts
+const cpuTagText = p => `ADAPTIVE · ${cpuStats(p).name} ${cpuAdaptiveOf(p).skill.toFixed(1)}`;
 const cpuShowLevel = () => { $('cpu-level').textContent = `cpu: ${CPU_LEVEL_NAMES[cpuLevel].toLowerCase()}`; };
 cpuShowLevel();
 function cycleCpuLevel() {
@@ -92,11 +87,16 @@ function cycleCpuLevel() {
   notice(`CPU: ${CPU_LEVEL_NAMES[cpuLevel]}`);
 }
 
-// A Paddle as it starts a Match or changes hands in the Playground: full speed, nothing planned, nothing touched.
+// A Paddle as it starts a Match or changes hands in the Playground: full speed, nothing planned, nothing touched,
+// and its own Adaptive state: a fresh one at a random level for each side of Attract mode, the saved one for the
+// CPU opponent of a one-player Match at the ADAPTIVE level.
 function cpuReset(p) {
   p.hustle = 1;
   p.lastTouch = null;
-  p.cpu = { plan: 'roll', react: 0 };
+  const top = CPU_LEVELS.length - 1;
+  const adaptive = ATTRACT() ? newAdaptive({ skill: random() * top, top })
+    : players === 1 && p === paddles[1] && cpuLevel === CPU_ADAPTIVE ? cpuSavedAdaptive : null;
+  p.cpu = { plan: 'roll', react: 0, adaptive };
   cpuNews = null;
 }
 
@@ -121,15 +121,12 @@ function cpuRead(c, x) {
   return { t, z: z + c.misread * THREE.MathUtils.clamp(t / 0.6, 0, 1) };
 }
 const cpuOpponent = p => paddles[p === paddles[0] ? 1 : 0];
-// how much the learnt book favours a Shot or a side: the player's Misses per try against the others' (1 = no lean)
-const cpuBookRate = ([tries, misses]) => (misses + 1) / (tries + 4);
-function cpuBookLean(rate, all) { const mean = all.reduce((a, b) => a + b, 0) / all.length; return THREE.MathUtils.clamp(rate / mean, 0.5, 2); }
 
 function cpuThink(p) {
   const c = p.cpu, s = p.side;
   if (phase !== 'rally' || ball.vx * s <= 0) {
     if (c.plan !== 'roll' && phase === 'rally') cpuSent(p);   // the Ball turned back: it played its Shot
-    if (c.plan !== 'roll' || c.recover === undefined) c.recover = random() < cpuStats().recover;
+    if (c.plan !== 'roll' || c.recover === undefined) c.recover = random() < cpuStats(p).recover;
     c.plan = 'roll'; p.fire = false; p.hustle = c.hustle ?? 1;
     p.dir = c.recover && phase === 'rally' && p.twist === 'upright' ? cpuSteer(p, 0, 0.6) : 0;
     return;
@@ -176,7 +173,7 @@ function cpuSmash(p, c, face) {
 // Once per approach, after the Ball turns towards it: how well it reads this Ball, and which Shot it plans.
 // c.drive is the way it drives the Paddle into the Ball (a placed Shot's English, a Ricochet's end), 0 for none.
 function cpuPlan(p) {
-  const c = p.cpu, s = p.side, L = cpuStats();
+  const c = p.cpu, s = p.side, L = cpuStats(p), adaptive = cpuAdaptiveOf(p);
   c.tight = L.tight; c.hustle = L.hustle;
   c.react = L.react;
   c.foresee = random() < L.foresee;
@@ -185,8 +182,8 @@ function cpuPlan(p) {
   p.lastTouch = null;
   const face = cpuRead(c, s * (FACE - R));
   const timeLeft = face.t - c.react;
-  // the Shots' chances, leant by what it has learnt (ADAPTIVE only)
-  const lean = k => cpuLevel === CPU_ADAPTIVE ? cpuBookLean(cpuBookRate(cpuBook.shot[k]), CPU_SHOTS.map(n => cpuBookRate(cpuBook.shot[n]))) : 1;
+  // the Shots' chances, leant by what it has learnt (Adaptive only)
+  const lean = k => adaptive ? adaptive.shotLean(k) : 1;
   let chance = ballStaggers() ? { smash: L.counter } : { smash: L.smash * lean('smash'), place: L.place * lean('place'), ricochet: L.ricochet * lean('ricochet') };
   const total = Object.values(chance).reduce((a, b) => a + b, 0);
   if (total > 0.95) for (const k in chance) chance[k] *= 0.95 / total;   // only ADAPTIVE's leaning gets here
@@ -220,11 +217,7 @@ function cpuSideOf(p, z, vz, speedX) {
 // far it would send the Ball from the player, for the time they have; it plays the best, or one of the better.
 function cpuPlaceShot(p, face, timeLeft, L) {
   const oz = cpuOpponent(p).z, speed = rallySpeed, flight = 2 * (FACE - R) / speed, drive = cpuDriveDistance(CPU_DRIVE_T);
-  const sideLean = d => {   // ADAPTIVE: towards the side the player misses on more
-    if (cpuLevel !== CPU_ADAPTIVE) return 0;
-    const up = cpuBookRate(cpuBook.side.up), down = cpuBookRate(cpuBook.side.down);
-    return (d < 0 ? up - down : down - up) * 0.6;
-  };
+  const adaptive = cpuAdaptiveOf(p), sideLean = d => adaptive ? adaptive.sideLean(d) : 0;   // towards the side they Miss on more
   const options = [];
   for (let seg = 0; seg < 8; seg++) for (const way of [-1, 0, 1]) {
     const rel = (seg + 0.5) / 8 * 2 * (PH + R) - (PH + R);
@@ -243,35 +236,29 @@ function cpuPlaceShot(p, face, timeLeft, L) {
   return random() < L.aim ? options[0] : options[Math.floor(random() * Math.ceil(options.length / 2))];
 }
 
-// ---------- what ADAPTIVE learns ----------
-// The Shot it just played, as it touched the Ball (not as planned), and the side of the player the Ball is going
-// to, kept until the Rally ends.
+// ---------- what an Adaptive CPU learns ----------
+// The Shot it just played, as it touched the Ball (not as planned), and the side of its opponent the Ball is
+// going to: only a Paddle with its own Adaptive state learns.
 function cpuSent(p) {
   const c = p.cpu, touch = p.lastTouch;
-  if (!touch) return;   // turned back by something else (a Playground end Wall): no Shot played
+  if (!touch || !c.adaptive) return;   // no touch: turned back by something else (a Playground end Wall)
   const shot = touch === 'side' ? 'ricochet' : touch === 'smash' ? 'smash' : touch === 'upright' && c.plan === 'place' ? 'place' : 'plain';
-  c.sent = { shot, side: cpuSideOf(p, ball.z, ball.vz, Math.abs(ball.vx)) };
-  if (cpuLevel !== CPU_ADAPTIVE || players !== 1) return;
-  cpuBook.shot[shot][0]++;
-  cpuBook.side[c.sent.side < 0 ? 'up' : 'down'][0]++;
+  c.adaptive.sent(shot, cpuSideOf(p, ball.z, ball.vz, Math.abs(ball.vx)));
 }
 
-// When a Rally of a one-player Match ends past player `loser` (an Ace if `ace`): ADAPTIVE steps up when it
-// Misses or is Aced, eases off when the player is, and counts the Shot the player could not return as one that
-// works on them.
+// When a Rally of a Match ends past player `loser` (an Ace if `ace`): every Adaptive CPU Paddle steps up if it
+// Missed or was Aced, eases off if its opponent was, and learns from its last Shot. A change of level is told,
+// except in Attract mode, where the side tags show it.
 function cpuRallyOver(loser, ace) {
-  const cpu = paddles[1].cpu, sent = cpu.sent;
-  cpu.sent = null;
-  if (players !== 1 || cpuLevel !== CPU_ADAPTIVE) return;
-  if (loser === 0 && !ace && sent) {
-    cpuBook.shot[sent.shot][1]++;
-    cpuBook.side[sent.side < 0 ? 'up' : 'down'][1]++;
-  }
-  const was = cpuStats().name;
-  cpuSkill = THREE.MathUtils.clamp(cpuSkill + (loser === 1 ? 1 : -1) * CPU_SKILL_STEP * (ace ? CPU_ACE_WEIGHT : 1), 0, CPU_LEVELS.length - 1);
-  const now = cpuStats().name;
-  if (now !== was) cpuNews = { text: `CPU ${loser === 1 ? 'STEPS UP' : 'EASES OFF'}: ${now}`, t: CPU_NEWS_DELAY };
-  saved.set('cpuSkill', cpuSkill);
-  saved.set('cpuBook', cpuBook);
-  showMode();
+  let any = false;
+  paddles.forEach((p, i) => {
+    const adaptive = p.cpu.adaptive;
+    if (!adaptive || ctrl[i] !== 'cpu') return;
+    const was = cpuStats(p).name;
+    adaptive.rallyEnded(loser === i, ace);
+    const now = cpuStats(p).name;
+    if (now !== was && !ATTRACT()) cpuNews = { text: `CPU ${loser === i ? 'STEPS UP' : 'EASES OFF'}: ${now}`, t: CPU_NEWS_DELAY };
+    any = true;
+  });
+  if (any) showMode();
 }

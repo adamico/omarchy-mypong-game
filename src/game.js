@@ -83,10 +83,14 @@ const C = name => new THREE.Color(PALETTE[name]);
 const mix = (a, b, t) => C(a).lerp(C(b), t);
 
 // players: 1 (vs the CPU), 2, or 3 for the Playground: no score, the Court's ends are Walls, and each side
-// is a player, the CPU or empty (ctrl), switched with 1 and 2 while it runs.
+// is a player, the CPU or empty (ctrl), switched with 1 and 2 while it runs; or 0 for Attract mode (attract.js):
+// a Match of two Adaptive CPUs, played while no one plays. phase 'done': an Attract mode Match showing its result.
 let players = 1, phase = 'serve', phaseT = 0, hitstop = 0;
 let ctrl = ['player', 'cpu'];
 const PLAYGROUND = () => players === 3;
+const ATTRACT = () => players === 0;
+// the rules step, in a round someone plays or in Attract mode
+const inPlay = () => state === 'playing' || state === 'attract';
 const CTRL_NEXT = { player: 'cpu', cpu: 'off', off: 'player' };
 // smashes: the Rally's speed-up so far, in SMASH_STEPs (fractional: each Smash adds its SMASH_GAIN)
 // match: the Match being played (match.js), null in the Playground. serveTo: the side the next Serve goes towards
@@ -146,5 +150,5 @@ function toggleMouse() {
   $('mouse-mode').textContent = mouseLabel().toLowerCase();
   notice(mouseLabel());
 }
-const tagText = i => ctrl[i] === 'cpu' ? 'CPU' : ctrl[i] === 'player' ? (players === 1 ? 'P1' : `P${i + 1}`) : '';
+const tagText = i => ctrl[i] === 'cpu' ? (ATTRACT() ? cpuTagText(paddles[i]) : 'CPU') : ctrl[i] === 'player' ? (players === 1 ? 'P1' : `P${i + 1}`) : '';
 

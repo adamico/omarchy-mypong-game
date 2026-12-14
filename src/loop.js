@@ -8,13 +8,16 @@ $('best').textContent = best === null ? '—' : formatScore(best);
 function show(next) {
   state = next;
   for (const id of ['title', 'paused', 'over', 'help']) $(id).classList.toggle('show', id === next || (id === 'over' && next === 'won'));
+  $('attract-prompt').classList.toggle('show', next === 'attract');
 }
 
-function startRound() {
+// as: 'playing', or 'attract' for Attract mode
+function startRound(as = 'playing') {
+  _reseed();
   reset();
   _stepPressed.clear();               // the key that started the round is not its first move
   _stepClicks.clear();
-  show('playing');
+  show(as);
   sound(440, 0.12, 'square', 880);
 }
 
@@ -35,13 +38,29 @@ for (const line of document.querySelectorAll('.leave')) line.hidden = history.le
 const STEP = 1 / 120, _clock = new THREE.Clock();
 let _accumulator = 0;
 
+// The fixed steps of play this frame's time is worth, while a round or Attract mode runs.
+function _runSteps(dt) {
+  _accumulator += dt;
+  for (let steps = 0; _accumulator >= STEP && steps < 12 && inPlay(); steps++) {
+    _inStep = true;
+    update(STEP);
+    _inStep = false;
+    _stepPressed.clear();
+    _stepClicks.clear();
+    _accumulator -= STEP;
+  }
+}
+
 function frame() {
   const dt = Math.min(_clock.getDelta(), 0.1);       // a hidden window must not leap ahead
 
   if (wasPressed('mute')) { _muted = !_muted; saved.set('muted', _muted); notice(_muted ? 'SOUND OFF' : 'SOUND ON'); }
   if (wasPressed('glow')) { glowOn = !glowOn; saved.set('glow', glowOn); notice(glowOn ? 'GLOW ON' : 'GLOW OFF'); }
   if (wasPressed('trail')) { trailOn = !trailOn; saved.set('trail', trailOn); notice(trailOn ? 'TRAIL ON' : 'TRAIL OFF'); }
-  if (state === 'help') {
+  if (state === 'attract') {
+    attractInput([..._pressed], _clicks.size > 0);
+    if (state === 'attract') _runSteps(dt);   // a key that left it acts on nothing else this frame
+  } else if (state === 'help') {
     if (_pressed.size) show(_helpFrom);
   } else if (wasPressed('help') && state !== 'playing') {
     _helpFrom = state;
@@ -51,6 +70,7 @@ function frame() {
   } else if (state === 'title' || state === 'over' || state === 'won') {
     const kept = typeof screenInput === 'function' && [..._pressed].some(code => screenInput(code));
     if (!kept && state !== 'title' && (wasPressed('action') || wasClicked(0))) startRound();   // the title starts only on 1, 2 or 3
+    if (state === 'title') attractIdle(dt, _pressed.size > 0 || _clicks.size > 0);
   } else if (state === 'paused') {
     if (wasPressed('pause')) show('playing');
     else if (wasPressed('leave') && history.length > 1) history.back();   // back to Game Vibes, mid-round
@@ -58,17 +78,9 @@ function frame() {
   } else if (wasPressed('pause')) {
     show('paused');
   } else {
-    _accumulator += dt;
-    for (let steps = 0; _accumulator >= STEP && steps < 12 && state === 'playing'; steps++) {
-      _inStep = true;
-      update(STEP);
-      _inStep = false;
-      _stepPressed.clear();
-      _stepClicks.clear();
-      _accumulator -= STEP;
-    }
+    _runSteps(dt);
   }
-  if (state !== 'playing') { _accumulator = 0; _stepPressed.clear(); _stepClicks.clear(); }
+  if (!inPlay()) { _accumulator = 0; _stepPressed.clear(); _stepClicks.clear(); }
   _pressed.clear();
   _clicks.clear();
 

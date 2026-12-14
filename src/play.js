@@ -16,14 +16,15 @@ function reset() {
   introT = players === 3 ? INTRO_PADDLE_AT - 0.1 : 0;
   phaseT += INTRO_T - introT;
   score = 0;
-  if (players !== 3) ctrl = players === 1 ? ['player', 'cpu'] : ['player', 'player'];
+  if (ATTRACT()) ctrl = ['cpu', 'cpu'];
+  else if (players !== 3) ctrl = players === 1 ? ['player', 'cpu'] : ['player', 'player'];
   tagT = [introT, introT];   // in step with the opening
   showMode();
 }
 
 function showMode() {
   const pg = PLAYGROUND();
-  $('mode').textContent = players === 1 ? `CPU ${cpuLabel()}` : players !== 3 ? ''
+  $('mode').textContent = ATTRACT() ? 'ATTRACT MODE' : players === 1 ? `CPU ${cpuLabel()}` : players !== 3 ? ''
     : `PLAYGROUND · CYAN ${ctrl[0].toUpperCase()} · ORANGE ${ctrl[1].toUpperCase()} · CPU ${cpuLabel()}`;
   $('pg').textContent = pg ? '1 / 2 switch a side (player, CPU, empty) · D CPU level · R serve again · − + Rally speed · H hitboxes · X back to the title' : '';
   paddles.forEach((p, i) => { p.group.visible = ctrl[i] !== 'off'; });
@@ -166,6 +167,9 @@ function update(dt) {
       if (match.extraServe) notice('EXTRA SERVE');
       newServe();
     }
+  } else if (phase === 'done') {
+    phaseT -= dt;
+    if (phaseT <= 0) return toTitle();
   }
   score = players === 1 ? match.points[0] : 0;
 }
@@ -190,6 +194,8 @@ function introStep(dt) {
 // The round is abandoned: no end screen, no best score.
 function toTitle() {
   players = 1;
+  attractWait = 0;
+  showMode();
   hitboxes.visible = false;
   $('pg').textContent = '';
   $('speed').classList.remove('show');
@@ -437,6 +443,7 @@ function miss(s) {
 }
 
 function finish() {
+  if (ATTRACT()) return attractFinish();
   const lw = match.winner === 0, pts = match.points;
   const name = players === 1 ? (lw ? 'YOU WIN' : 'CPU WINS') : (lw ? 'CYAN WINS' : 'ORANGE WINS');
   [523, 659, 784, 1047, 784, 1047].forEach((f, i) => setTimeout(() => { sound(f, 0.18, 'square', f, 0.08); sound(f / 2, 0.18, 'triangle', f / 2, 0.06); }, i * 130));

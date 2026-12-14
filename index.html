@@ -25,6 +25,8 @@
   #speed-delta.go { animation: delta 1.4s ease-out; }
   @keyframes delta { 0% { opacity: 0; transform: translateY(6px) scale(1.4); } 10% { opacity: 1; transform: none; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
   #speed-detail { font-size: 14px; color: color-mix(in srgb, var(--foreground) 60%, var(--background)); }
+  #attract-prompt { position: fixed; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 17px; letter-spacing: 2px; pointer-events: none; display: none; }
+  #attract-prompt.show { display: block; }
   #pg { position: fixed; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 15px; pointer-events: none; color: color-mix(in srgb, var(--foreground) 60%, var(--background)); }
   #notice { position: fixed; left: 0; right: 0; top: 24%; text-align: center; font-size: 44px; font-weight: bold; letter-spacing: 6px; color: var(--accent); pointer-events: none; opacity: 0; text-shadow: 0 0 18px var(--background); }
   #notice.go { animation: notice 1.1s ease-out; }
@@ -42,6 +44,7 @@
 <div id="notice"></div>
 <div id="tag0" class="tag"></div><div id="tag1" class="tag"></div>
 <div id="pg"></div>
+<div id="attract-prompt">PRESS <span class="key">1</span> · <span class="key">2</span> · <span class="key">3</span> TO PLAY · ANY KEY FOR THE TITLE</div>
 <div id="speed"><span id="speed-value"></span><span id="speed-delta"></span><div id="speed-detail"></div></div>
 
 <div id="title" class="screen show"><div>
@@ -102,7 +105,9 @@
 <script src="src/build.js"></script>
 <script src="src/sky.js"></script>
 <script src="src/play.js"></script>
+<script src="src/adaptive.js"></script>
 <script src="src/cpu.js"></script>
+<script src="src/attract.js"></script>
 <script src="src/draw.js"></script>
 <script src="src/loop.js"></script>
 </body>

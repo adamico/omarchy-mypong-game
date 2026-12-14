@@ -75,11 +75,11 @@ The number of Returns made so far in the current Rally, by both players together
 _Avoid_: Return chain, combo, streak, hit count
 
 **CPU opponent**:
-The machine playing one Paddle in a one-player Match, or either side in the Playground.
+The machine playing one Paddle in a one-player Match, either side in the Playground, or both in Attract mode.
 _Avoid_: AI, computer, bot
 
 **CPU level**:
-How well the CPU opponent plays: Rookie, Club, Pro or Champion, each reacting faster, reading the Ball's arrival better, moving faster and playing Placed shots, Ricochets and Smashes more often than the one before; or Adaptive, which steps up each time it Misses or is Aced and eases off each time the player is, and leans towards the Shots, and the side of the player, that have made the player Miss.
+How well the CPU opponent plays: Rookie, Club, Pro or Champion, each reacting faster, reading the Ball's arrival better, moving faster and playing Placed shots, Ricochets and Smashes more often than the one before; or Adaptive, which steps up each time it Misses or is Aced and eases off each time its opponent is, and leans towards the Shots, and the side of its opponent, that have made its opponent Miss.
 _Avoid_: Difficulty, skill, AI level, Ace (an Ace is a Serve)
 
 **Shot**:
@@ -95,8 +95,12 @@ A Return off a Paddle's end: the Ball is let pass just beside the face, then the
 _Avoid_: Side shot, bank shot, edge hit
 
 **Highscore**:
-The most Points the player has finished a one-player Match with, won or lost, kept from one visit to the next. Two-player Matches, abandoned Matches and the Playground never change it.
+The most Points the player has finished a one-player Match with, won or lost, kept from one visit to the next. Two-player Matches, abandoned Matches, the Playground and Attract mode never change it.
 _Avoid_: Best, record, hi-score
+
+**Attract mode**:
+A Match the CPU opponent plays against itself, both sides Adaptive, shown while no one is playing; it changes no Highscore and teaches nothing to the CPU opponent a player faces.
+_Avoid_: Demo, screensaver, autoplay
 
 **Playground**:
 Practice outside any Match: no Points and no Serves left, both ends of the Court closed by Walls, and the Rally's speed set by hand, carried from one Rally to the next. Each side is played by a player, the CPU opponent or no one (an empty side), changed while it runs.

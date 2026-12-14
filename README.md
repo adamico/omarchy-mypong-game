@@ -29,7 +29,9 @@ Return the Ball, make long Rallies, and have more Points than your opponent when
 
 Play one player against the CPU, two players on one keyboard, or the **Playground**: practice with no score, where the Court's ends are Walls and each side can be a player, the CPU or empty.
 
-The **CPU opponent** has five **CPU levels**, picked with D on the title screen and shown at the top during a Match: Rookie, Club, Pro and Champion react faster, read the Ball better, get back to the middle sooner and play their Shots more often at each step up. **Adaptive** steps up each time you make it Miss (further when you Ace it) and eases off each time it makes you Miss, telling you when it changes level; it learns which Shots and which side of you make you Miss, and keeps what it has learnt from one visit to the next. Besides plain Returns and Smashes the CPU plays **Placed shots** (English aimed away from you) and **Ricochets** (a side touch with the Paddle's end, sending the Ball steep and fast between the Walls).
+The **CPU opponent** has five **CPU levels**, picked with D on the title screen and shown at the top during a Match: Rookie, Club, Pro and Champion react faster, read the Ball better, get back to the middle sooner and play their Shots more often at each step up. **Adaptive** steps up each time you make it Miss (further when you Ace it) and eases off each time it makes you Miss, telling you when it changes level; it learns which Shots and which side of you make you Miss, and keeps what it has learnt from one visit to the next.
+
+Leave the title screen alone for 10 seconds and **Attract mode** plays a silent Match of two Adaptive CPUs, each starting at a random level and adapting to the other. Press 1, 2 or 3 to play, or any other key for the title. It never touches your Highscore or what your Adaptive opponent has learnt. Besides plain Returns and Smashes the CPU plays **Placed shots** (English aimed away from you) and **Ricochets** (a side touch with the Paddle's end, sending the Ball steep and fast between the Walls).
 
 ## Controls
 

@@ -133,15 +133,15 @@ function drawTags(dt, onTitle) {
   const formedAt = INTRO_PADDLE_AT + INTRO_PADDLE_POP + INTRO_PADDLE_GROW * 0.5;
   paddles.forEach((p, i) => {
     const el = $(`tag${i}`);
-    if (state === 'playing') tagT[i] += dt;
+    if (inPlay()) tagT[i] += dt;
     const t = tagT[i] - formedAt;
-    const a = onTitle || ctrl[i] === 'off' || t < 0 ? 0 : t < 0.2 ? t / 0.2 : t < TAG_HOLD ? 1 : Math.max(0, 1 - (t - TAG_HOLD) / TAG_FADE);
+    const a = onTitle || ctrl[i] === 'off' || t < 0 ? 0 : t < 0.2 ? t / 0.2 : t < TAG_HOLD || ATTRACT() ? 1 : Math.max(0, 1 - (t - TAG_HOLD) / TAG_FADE);   // Attract mode keeps its tags: they show each side's level
     el.style.opacity = a;
     if (a <= 0) return;
     el.textContent = tagText(i);
     el.style.color = '#' + p.colour.getHexString();
     _tagPos.set(p.side * (PADDLE_X - 2), 0.45, p.group.position.z).project(camera);
-    const rise = t > TAG_HOLD ? (t - TAG_HOLD) * 14 : 0;
+    const rise = t > TAG_HOLD && !ATTRACT() ? (t - TAG_HOLD) * 14 : 0;
     el.style.transform = `translate(${(_tagPos.x + 1) / 2 * innerWidth}px, ${(1 - _tagPos.y) / 2 * innerHeight - rise}px) translate(-50%, -50%)`;
   });
 }
@@ -232,15 +232,15 @@ function draw(dt, alpha = 1) {
   }
 
   // the Ball
-  const serving = phase === 'serve' && state === 'playing';
-  ballMesh.visible = !onTitle && phase !== 'out' && !(serving && Math.floor(clockT * 6) % 2 && phaseT < SERVE_PAUSE - 0.1);
+  const serving = phase === 'serve' && inPlay();
+  ballMesh.visible = !onTitle && phase !== 'out' && phase !== 'done' && !(serving && Math.floor(clockT * 6) % 2 && phaseT < SERVE_PAUSE - 0.1);
   ballMesh.position.set(lerp(ball.px, ball.x), 0.45, lerp(ball.pz, ball.z));
   if (ball.smash) {
     _fire.copy(C('orange')).lerp(C('yellow'), (Math.sin(clockT * 60) + 1) / 2 * 0.45);   // never all the way to the pale yellow, which burns out white
     ballMesh.material.color.copy(_fire); ballMesh.material.emissive.copy(_fire);
     ballMesh.material.emissiveIntensity = DARK ? 0.75 : 0.5;   // enough to burn, not so much the glow turns it white
     ballMesh.scale.setScalar(1.15 + Math.sin(clockT * 50) * 0.08);
-    if (live && state === 'playing') {
+    if (live && inPlay()) {
       const d = partData;
       for (let k = 0; k < 5; k++) {
         const i = d.next; d.next = (d.next + 1) % d.n;
@@ -307,7 +307,7 @@ function draw(dt, alpha = 1) {
   // it flows only while the Ball is in play, easing faster with each Smash and settling during a Serve
   const every = BACKDROP_EVERY[smashes >= 3 ? 2 : smashes >= 1 ? 1 : 0];
   if (state !== 'paused') {
-    backdropRate = THREE.MathUtils.damp(backdropRate, state === 'playing' && phase === 'rally' ? 1 / every : 0, 2.5, dt);
+    backdropRate = THREE.MathUtils.damp(backdropRate, inPlay() && phase === 'rally' ? 1 / every : 0, 2.5, dt);
     backdropFrame = (backdropFrame + backdropRate * dt) % 8;
     backdropIn = Math.min(1, backdropIn + dt * 1.2);
   }

@@ -42,6 +42,8 @@ function random() {
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
+// with #seed, every round starts from it, whatever played before (Attract mode draws from it too)
+function _reseed() { if (FIXED_SEED) _seed = Number(launchParam('seed')) >>> 0; }
 
 // Without WebGL nothing can draw, so say so in the window rather than show a title screen that never starts.
 let renderer;
@@ -151,7 +153,7 @@ function _unlockSound() {
   try { _audio ??= new AudioContext(); _audio.resume(); } catch {}
 }
 function sound(freq = 440, seconds = 0.1, type = 'square', slideTo = freq, volume = 0.15) {
-  if (_muted || _audio?.state !== 'running') return;
+  if (_muted || state === 'attract' || _audio?.state !== 'running') return;   // Attract mode is silent
   const t = _audio.currentTime, osc = _audio.createOscillator(), gain = _audio.createGain();
   osc.type = type;
   osc.frequency.setValueAtTime(freq, t);
@@ -164,7 +166,7 @@ function sound(freq = 440, seconds = 0.1, type = 'square', slideTo = freq, volum
 }
 // Noise for knocks, thuds, explosions and mechanical clicks: lower `tone` sounds duller.
 function noise(seconds = 0.15, volume = 0.2, tone = 2000) {
-  if (_muted || _audio?.state !== 'running') return;
+  if (_muted || state === 'attract' || _audio?.state !== 'running') return;   // Attract mode is silent
   const t = _audio.currentTime, buffer = _audio.createBuffer(1, Math.ceil(_audio.sampleRate * seconds), _audio.sampleRate);
   const data = buffer.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
