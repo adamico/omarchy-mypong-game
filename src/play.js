@@ -21,13 +21,15 @@ function reset() {
 }
 
 // A Paddle let go of, as a Match starts (`toMiddle`) or a Playground side changes hands: the Paddle stopped with
-// no Stroke left over, its input and its view's juice cleared, and the guests the Court and the CPU opponent keep
-// on it (paddle.js) forgotten.
+// no Stroke left over, its input and the CPU opponent's guests (paddle.js) cleared. A new Match also forgets its
+// touch and its view's juice; a side changing hands keeps them, so a Ball resting against it stays one touch.
 function releasePaddle(p, toMiddle) {
-  if (toMiddle) p.reset(); else p.release();
+  if (toMiddle) {
+    p.reset();
+    p.touching = false;
+    Object.assign(viewOf(p), { squash: 0, give: 0, stagFlash: 0, knockAt: -1 });
+  } else p.release();
   inputs[sideIndex(p)] = newInput();
-  Object.assign(viewOf(p), { squash: 0, give: 0, stagFlash: 0, knockAt: -1 });
-  p.touching = false;
   cpuReset(p);
 }
 
@@ -258,7 +260,7 @@ function sideContact(p) {
     if (!p.touching) {
       p.touching = true;
       p.lastTouch = 'side';
-      if (rally.sideTouch(p.side < 0 ? 0 : 1).staggers) staggerPaddle(p);
+      if (rally.sideTouch(sideIndex(p)).staggers) staggerPaddle(p);
     }
     const view = viewOf(p);
     if (rulesT - view.knockAt > 0.1) {
@@ -322,7 +324,7 @@ function staggerPaddle(p) {
 // the hit.
 function hit(p, along) {
   const outcome = rally.faceReturn({
-    player: p.side < 0 ? 0 : 1, at: along / (PH + R), swinging: p.stroke.swinging, face: p.stroke.face,
+    player: sideIndex(p), at: along / (PH + R), swinging: p.stroke.swinging, face: p.stroke.face,
     wound: p.stroke.wound, paddleVz: p.vz, faceAngle: p.side * p.rot(), incoming: Math.abs(ball.vx),
   });
   const { kind, wound } = outcome, view = viewOf(p);

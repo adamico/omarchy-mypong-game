@@ -190,7 +190,7 @@ function draw(dt, alpha = 1) {
   paddles.forEach((p, i) => {
     const view = paddleViews[i];
     view.angle = THREE.MathUtils.damp(view.angle, paddleTwistAngle(p.stroke.amount), p.stroke.twisting ? 30 : 160, dt);
-    view.lean.rotation.y = (p.side < 0 ? -p.stroke.face : p.stroke.face) * view.angle;
+    view.lean.rotation.y = p.turnWay * view.angle;
     if (live) { view.squash = Math.max(0, view.squash - dt * 5); view.give = Math.max(0, view.give - dt * 5); view.stagFlash = Math.max(0, view.stagFlash - dt); }
     const sq = Math.min(1, view.squash);
     const pt = introT - INTRO_PADDLE_AT, pop = easeOutBack(pt / INTRO_PADDLE_POP), grow = easeOutBack((pt - INTRO_PADDLE_POP) / INTRO_PADDLE_GROW);

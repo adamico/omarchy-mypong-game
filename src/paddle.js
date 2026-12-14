@@ -18,7 +18,9 @@ function paddleSlope(amount) {
 // How far a Paddle turns (radians) for a signed Twist amount in steps, before its side and face set the way.
 const paddleTwistAngle = amount => Math.sign(amount) * Math.atan(paddleSlope(Math.abs(amount))) * 1.6;
 
-// A Paddle at its end of the Court, `side` -1 (left) or 1 (right).
+// A Paddle at its end of the Court, `side` -1 (left) or 1 (right). Other files keep guests on it until they get
+// homes of their own: `cpu` (cpu.js, the CPU opponent's plan), `touching` and `lastTouch` (play.js, a touch of
+// its side counted once, ADR-0013, and the Shot the CPU opponent learns from).
 function newPaddle(side) {
   let z = 0, vz = 0, prevZ = 0, prevRot = 0;
   const stroke = newStroke();
@@ -36,11 +38,13 @@ function newPaddle(side) {
     // test and the hitboxes all use this, so they match the Paddle as drawn.
     rot() {
       const a = stroke.amount;
-      return a ? (side < 0 ? -stroke.face : stroke.face) * paddleTwistAngle(a) : 0;
+      return a ? this.turnWay * paddleTwistAngle(a) : 0;
     },
+    // Which way a Twist turns it on the Court: its face's side, mirrored at the left end.
+    get turnWay() { return side < 0 ? -stroke.face : stroke.face; },
     // A Court point in the Paddle's own frame (x across it, z along it), with the Paddle at `atZ` turned `atRot`,
     // where it is now unless given.
-    toLocal(x, cz, atZ = z, atRot = undefined) {
+    toLocal(x, cz, atZ = z, atRot) {
       const rot = atRot ?? this.rot(), dx = x - side * PADDLE_X, dz = cz - atZ, c = Math.cos(rot), sn = Math.sin(rot);
       return [dx * c - dz * sn, dx * sn + dz * c];
     },

@@ -91,9 +91,9 @@ test('a Stagger stops a moving Paddle at once and holds it still until it ends',
   paddle.stagger(0.5);
   assert.equal(paddle.vz, 0);
   assert.ok(paddle.stroke.staggered);
-  hold(paddle, { dir: DOWN }, 0.4);
+  while (paddle.stroke.staggered) hold(paddle, { dir: DOWN }, DT);
   assert.equal(paddle.z, z);
-  hold(paddle, { dir: DOWN }, 0.3);
+  hold(paddle, { dir: DOWN }, DT);
   assert.ok(paddle.z > z);
 });
 
