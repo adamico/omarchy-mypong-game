@@ -7,10 +7,7 @@ const HALF_W = 16, HALF_H = 9.6, R = 0.4, PH = 2.1, PW = 0.8;
 const PADDLE_X = 14, FACE = PADDLE_X - PW / 2;
 const PADDLE_SPEED = 15, PADDLE_ACCEL = 190;
 const PADDLE_MAX_Z = HALF_H - PH;
-const SERVE_DX = 7.5, SMASH_STEP = 3.75, STAGGER_DX = 18.75, MAX_DX = 120;
-const SMASH_GAIN = [0, 0.5, 1, 1.5];
 const OVERSHOOT = [0, 0.6, 2.0, 4.5];
-const RETURN_MAX_ANGLE = Math.PI / 3;
 // The face's slope at a continuous Twist amount (0-3 steps), between TWIST_SLOPE's steps; past 3 steps,
 // only in a big overshoot, it carries on at the last steps' rate.
 function slopeAt(amount) {
@@ -34,13 +31,11 @@ function fromPaddle(p, lx, lz) {
   return [p.side * PADDLE_X + lx * c + lz * sn, p.z - lx * sn + lz * c];
 }
 const fmtSteps = n => Number.isInteger(n) ? String(n) : n.toFixed(1);
-const RETURN_DY = [-15, -10, -5, -1.25, 1.25, 5, 10, 15];
-const ENGLISH = 0.5, ENGLISH_CLAMP = 15;
 const TWIST_SLOPE = [0, 0.12, 0.25, 0.36], TWIST_STEP_T = 0.08, SWING_STEP_T = 0.04, STAGGER_T = 0.5;
 // The Swing's pace in steps a second, growing with the wind-up: every Swing then takes as long, so a big
 // wind-up must be let go as late as a flick and cannot be prepared early.
 const swingRate = p => Math.max(1, p.wound) / SWING_STEP_T;
-const SMASH_HITSTOP = 0.03, BLOCK_FACTOR = 0.5;
+const SMASH_HITSTOP = 0.03;
 const SERVE_PAUSE = 1, OUT_PAUSE = 0.8;
 const PLAYGROUND_SERVE_PAUSE = 0.35;
 const INTRO_DOT_AT = 0.15, INTRO_DOT_GAP = 0.08, INTRO_DOT_POP = 0.22;
@@ -61,7 +56,7 @@ const ATTRACT = () => players === 0;
 // The rules step, in a round someone plays or in Attract mode.
 const inPlay = () => state === 'playing' || state === 'attract';
 const CTRL_NEXT = { player: 'cpu', cpu: 'off', off: 'player' };
-let paddles, ball, match = null, returns = [0, 0], rallyLen = 0, rallySpeed = SERVE_DX, smashes = 0, serveTo = -1;
+let paddles, ball, match = null, rally = newRally(), serveTo = -1;
 const BACKDROP_STAGES = 4;
 const BACKDROP_EVERY = [0.32, 0.16, 0.08];
 let backdrop, backdropStage = 0, backdropFrame = 0, backdropT = 0, backdropRate = 0, backdropIn = 1;

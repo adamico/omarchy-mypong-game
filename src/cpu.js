@@ -165,7 +165,7 @@ function cpuPlan(p) {
   const face = cpuRead(c, s * (FACE - R));
   const timeLeft = face.t - c.react;
   const lean = k => adaptive ? adaptive.shotLean(k) : 1;
-  let chance = ballStaggers() ? { smash: L.counter } : { smash: L.smash * lean('smash'), place: L.place * lean('place'), ricochet: L.ricochet * lean('ricochet') };
+  let chance = rally.staggers ? { smash: L.counter } : { smash: L.smash * lean('smash'), place: L.place * lean('place'), ricochet: L.ricochet * lean('ricochet') };
   const total = Object.values(chance).reduce((a, b) => a + b, 0);
   if (total > 0.95) for (const k in chance) chance[k] *= 0.95 / total;
   let roll = random(), pick = 'plain';
@@ -197,7 +197,7 @@ function cpuSideOf(p, z, vz, speedX) {
 // far it would send the Ball from the player, for the time they have, towards the side they Miss on more, and a
 // little less for the face's end segments, the easiest to miss with; it plays the best, or one of the better.
 function cpuPlaceShot(p, face, timeLeft, L) {
-  const oz = cpuOpponent(p).z, speed = rallySpeed, flight = 2 * (FACE - R) / speed, drive = cpuDriveDistance(CPU_DRIVE_T);
+  const oz = cpuOpponent(p).z, speed = rally.speed, flight = 2 * (FACE - R) / speed, drive = cpuDriveDistance(CPU_DRIVE_T);
   const adaptive = cpuAdaptiveOf(p), sideLean = d => adaptive ? adaptive.sideLean(d) : 0;
   const options = [];
   for (let seg = 0; seg < 8; seg++) for (const way of [-1, 0, 1]) {
@@ -205,8 +205,7 @@ function cpuPlaceShot(p, face, timeLeft, L) {
     const contact = face.z - rel, spot = contact - way * drive;
     if (!cpuInReach(contact) || !cpuInReach(spot)) continue;
     if (Math.abs(spot - p.z) / PADDLE_SPEED + (way ? CPU_DRIVE_T : 0) > timeLeft - 0.05) continue;
-    const onFace = THREE.MathUtils.clamp(RETURN_DY[seg] + way * PADDLE_SPEED * ENGLISH, -ENGLISH_CLAMP, ENGLISH_CLAMP);
-    const vz = speed * Math.tan(THREE.MathUtils.clamp(Math.atan2(onFace, speed), -RETURN_MAX_ANGLE, RETURN_MAX_ANGLE));
+    const vz = returnVz(speed, englishOnFace(seg, way * PADDLE_SPEED));
     const away = cpuFoldZ(face.z + vz * flight) - oz;
     const run = Math.max(0, Math.abs(away) - PH * 0.8);
     const edge = seg === 0 || seg === 7 ? 0.1 : 0;

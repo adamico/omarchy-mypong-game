@@ -117,10 +117,10 @@ function drawSpeed() {
     el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
   }
   shownSpeed = speed;
-  const look = ball.smash ? ' · SMASHED' : ball.blocked ? ' · BLOCKED' : '';
+  const look = rally.smashed ? ' · SMASHED' : rally.blocked ? ' · BLOCKED' : '';
   $('speed-value').textContent = phase === 'rally' ? `BALL ${speed.toFixed(1)}` : 'BALL —';
-  $('speed-detail').textContent = `×${(speed / SERVE_DX).toFixed(2)} the Serve · Rally ${rallySpeed.toFixed(1)} (+${fmtSteps(smashes)} step${smashes === 1 ? "" : "s"})`
-    + (rallySpeed >= STAGGER_DX - 0.01 ? ' · Smashes Stagger' : '') + look;
+  $('speed-detail').textContent = `×${(speed / SERVE_DX).toFixed(2)} the Serve · Rally ${rally.speed.toFixed(1)} (+${fmtSteps(rally.steps)} step${rally.steps === 1 ? "" : "s"})`
+    + (rally.smashesStagger ? ' · Smashes Stagger' : '') + look;
 }
 
 const _tagPos = new THREE.Vector3();
@@ -169,7 +169,7 @@ function draw(dt, alpha = 1) {
     line.userData.floorMat.opacity = line.userData.base * 0.35 * hum;
   });
   netDashes.forEach((dash, i) => {
-    const lit = i < rallyLen;
+    const lit = i < rally.length;
     dash.material.emissiveIntensity = THREE.MathUtils.damp(dash.material.emissiveIntensity, lit ? (DARK ? 1.4 : 0.6) : 0, 10, dt);
   });
   serveDots.forEach((dot, i) => {
@@ -226,7 +226,7 @@ function draw(dt, alpha = 1) {
   const serving = phase === 'serve' && inPlay();
   ballMesh.visible = !onTitle && phase !== 'out' && phase !== 'done' && !(serving && Math.floor(clockT * 6) % 2 && phaseT < SERVE_PAUSE - 0.1);
   ballMesh.position.set(lerp(ball.px, ball.x), 0.45, lerp(ball.pz, ball.z));
-  if (ball.smash) {
+  if (rally.smashed) {
     _fire.copy(C('orange')).lerp(C('yellow'), (Math.sin(clockT * 60) + 1) / 2 * 0.45);
     ballMesh.material.color.copy(_fire); ballMesh.material.emissive.copy(_fire);
     ballMesh.material.emissiveIntensity = DARK ? 0.75 : 0.5;
@@ -242,9 +242,9 @@ function draw(dt, alpha = 1) {
       }
     }
   } else {
-    const base = ball.blocked ? C('muted') : C('foreground');
+    const base = rally.blocked ? C('muted') : C('foreground');
     ballMesh.material.color.copy(base); ballMesh.material.emissive.copy(base);
-    ballMesh.material.emissiveIntensity = ball.blocked ? 0.2 : (DARK ? 0.9 : 0.25);
+    ballMesh.material.emissiveIntensity = rally.blocked ? 0.2 : (DARK ? 0.9 : 0.25);
     ballMesh.scale.setScalar(1);
   }
   if (introT < INTRO_T) {
@@ -253,10 +253,10 @@ function draw(dt, alpha = 1) {
     ballMesh.scale.setScalar(Math.max(0.001, easeOutBack(bt / INTRO_BALL_POP)) * ballMesh.scale.x);
   }
   if (ballHalo) {
-    ballHalo.visible = glowOn && ballMesh.visible && !ball.blocked;
+    ballHalo.visible = glowOn && ballMesh.visible && !rally.blocked;
     ballHalo.position.copy(ballMesh.position);
     ballHalo.material.color.copy(ballMesh.material.color);
-    ballHalo.scale.setScalar(ball.smash ? 3.2 * ballMesh.scale.x : 2.2 * ballMesh.scale.x);
+    ballHalo.scale.setScalar(rally.smashed ? 3.2 * ballMesh.scale.x : 2.2 * ballMesh.scale.x);
   }
   if (live && phase === 'rally') { trail.unshift([ball.x, ball.z]); trail.length = Math.min(trail.length, 14); }
   if (phase !== 'rally') trail.length = 0;
@@ -264,8 +264,8 @@ function draw(dt, alpha = 1) {
     const h = trail[(i + 1) * 2];
     g.visible = trailOn && !!h && ballMesh.visible;
     if (h) { g.position.set(h[0], 0.45, h[1]); g.scale.setScalar(0.85 - i * 0.1); }
-    g.material.color.copy(ball.smash ? C('orange') : ball.blocked ? C('muted') : C('foreground'));
-    g.material.opacity = (0.35 - i * 0.05) * (ball.smash ? 1.8 : 1) * Math.min(1, Math.hypot(ball.vx, ball.vz) / 20);
+    g.material.color.copy(rally.smashed ? C('orange') : rally.blocked ? C('muted') : C('foreground'));
+    g.material.opacity = (0.35 - i * 0.05) * (rally.smashed ? 1.8 : 1) * Math.min(1, Math.hypot(ball.vx, ball.vz) / 20);
   });
 
   for (const ring of ripples) {
@@ -293,7 +293,7 @@ function draw(dt, alpha = 1) {
     for (let i = 0; i < dp.length; i += 3) { dp[i] += dt * 0.3; dp[i + 1] += Math.sin(clockT + i) * dt * 0.05; if (dp[i] > HALF_W) dp[i] = -HALF_W; }
     dust.geometry.attributes.position.needsUpdate = true;
   }
-  const every = BACKDROP_EVERY[smashes >= 3 ? 2 : smashes >= 1 ? 1 : 0];
+  const every = BACKDROP_EVERY[rally.steps >= 3 ? 2 : rally.steps >= 1 ? 1 : 0];
   if (state !== 'paused') {
     backdropRate = THREE.MathUtils.damp(backdropRate, inPlay() && phase === 'rally' ? 1 / every : 0, 2.5, dt);
     backdropFrame = (backdropFrame + backdropRate * dt) % 8;
