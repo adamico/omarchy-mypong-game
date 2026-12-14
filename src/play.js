@@ -1,30 +1,29 @@
 'use strict';
 
-// ---------- a Match ----------
+// Puts everything back for a new Match, or a new Playground or Attract mode run.
 function reset() {
   match = PLAYGROUND() ? null : newMatch();
   backdropStage = -1;
   rallySpeed = SERVE_DX; smashes = 0;
-  serveTo = -1;   // the first Serve always goes to cyan
+  serveTo = -1;
   for (const p of paddles) Object.assign(p, { z: 0, vz: 0, dir: 0, fire: false, prevFire: true, twist: 'upright', step: 0, wound: 0, t: 0, timer: 0, pending: false, squash: 0, give: 0, stagFlash: 0 });
   for (const p of paddles) cpuReset(p);
   ball = { x: 0, z: 0, vx: 0, vz: 0, smash: false, dull: false };
   hitstop = 0;
   trail = [];
   newServe();
-  // the opening plays before the first Serve; the Playground has no Serve dots, so it starts at the Paddles
   introT = players === 3 ? INTRO_PADDLE_AT - 0.1 : 0;
   phaseT += INTRO_T - introT;
   score = 0;
   if (ATTRACT()) ctrl = ['cpu', 'cpu'];
   else if (players !== 3) ctrl = players === 1 ? ['player', 'cpu'] : ['player', 'player'];
-  tagT = [introT, introT];   // in step with the opening
+  tagT = [introT, introT];
   showMode();
 }
 
 function showMode() {
   const pg = PLAYGROUND();
-  $('attract-levels').classList.toggle('show', ATTRACT());   // each side's level, in its bottom corner
+  $('attract-levels').classList.toggle('show', ATTRACT());
   if (ATTRACT()) paddles.forEach((p, i) => {
     const el = $(`attract-level${i}`);
     el.textContent = cpuLevelText(p);
@@ -36,15 +35,15 @@ function showMode() {
   paddles.forEach((p, i) => { p.group.visible = ctrl[i] !== 'off'; });
   for (const dot of serveDots) dot.visible = !pg;
   for (const wall of endWalls) wall.visible = pg;
-  for (const line of goalLines) line.visible = !pg;   // the Playground closes its ends with Walls
-  for (const board of pointsBoards) board.mesh.visible = !pg;   // no score in the Playground
+  for (const line of goalLines) line.visible = !pg;
+  for (const board of pointsBoards) board.mesh.visible = !pg;
   $('speed').classList.toggle('show', pg);
-  $('hiscore').style.visibility = pg ? 'hidden' : '';   // no score in the Playground: the Ball's info takes its place
+  $('hiscore').style.visibility = pg ? 'hidden' : '';
   hitboxes.visible = pg && showHitboxes;
 }
 
+// Picks the Backdrop pattern for a Serve: never the same twice running, so each Serve shows a change.
 function chooseBackdrop() {
-  // a random pattern at every Serve, kept until the next; never the same twice running, so each Serve shows a change
   const next = backdropStage < 0 ? Math.floor(random() * BACKDROP_STAGES)
     : (backdropStage + 1 + Math.floor(random() * (BACKDROP_STAGES - 1))) % BACKDROP_STAGES;
   backdropStage = next; backdropFrame = 0; backdropIn = 0;
@@ -56,7 +55,7 @@ function newServe() {
   phase = 'serve'; phaseT = PLAYGROUND() ? PLAYGROUND_SERVE_PAUSE : SERVE_PAUSE;
   ball.x = ball.px = 0; ball.z = ball.pz = 0; ball.vx = 0; ball.vz = 0; ball.smash = false; ball.dull = false;
   rallyLen = 0; returns = [0, 0];
-  if (!PLAYGROUND()) { rallySpeed = SERVE_DX; smashes = 0; }   // the Playground keeps the speed it was set to
+  if (!PLAYGROUND()) { rallySpeed = SERVE_DX; smashes = 0; }
   trail = [];
 }
 
@@ -67,11 +66,12 @@ function launch() {
   sound(660, 0.08, 'square', 990, 0.08);
 }
 
+// Reads each player's keys and mouse into their Paddle: a lone player takes both sets of keys, two players
+// split them (W S + Space, the arrows + Enter). A CPU opponent sets its own, and keeps Fire held across steps.
 function readInput() {
-  // a lone player takes both sets of keys; two players split them: W S + Space, and the arrows + Enter
   const solo = ctrl.filter(c => c === 'player').length === 1;
   paddles.forEach((p, i) => {
-    if (ctrl[i] === 'cpu') return cpuThink(p);   // the CPU keeps its own fire held across steps: not cleared here
+    if (ctrl[i] === 'cpu') return cpuThink(p);
     p.dir = 0; p.fire = false;
     if (ctrl[i] !== 'player') return;
     const left = solo || i === 0, right = solo || i === 1;
@@ -80,7 +80,7 @@ function readInput() {
     p.aim = undefined;
     if (mouseFor && playerNumber(i) === mouseFor) {
       p.fire ||= mouseHeld;
-      if (p.dir) mouseLive = false;          // the keys take over until the mouse moves again
+      if (p.dir) mouseLive = false;
       else if (locked()) {
         const moved = lockZ - (p.lastAim ?? lockZ);
         p.dir = Math.abs(moved) > 0.03 ? Math.sign(moved) : 0;
@@ -89,7 +89,7 @@ function readInput() {
         const hit = pickPlane(0.45);
         if (hit) {
           const aim = THREE.MathUtils.clamp(hit.z, -PADDLE_MAX_Z, PADDLE_MAX_Z), moved = aim - (p.lastAim ?? aim);
-          p.dir = Math.abs(moved) > 0.03 ? Math.sign(moved) : 0;   // the flick's way, for a Twist
+          p.dir = Math.abs(moved) > 0.03 ? Math.sign(moved) : 0;
           p.aim = p.lastAim = aim;
         }
       }
@@ -97,8 +97,9 @@ function readInput() {
   });
 }
 
-// The Twist: a new press of fire with up or down turns the Paddle that way and freezes it, a step more
-// every TWIST_STEP_T up to 3; letting go Swings it back upright a step every SWING_STEP_T.
+// The Twist: a new press of Fire with up or down turns the Paddle that way and freezes it, a step more every
+// TWIST_STEP_T up to 3. Letting go Swings it through upright to an OVERSHOOT that grows faster than the wind-up,
+// then it settles at half the Swing's pace, so the overshoot reads.
 function paddleUpdate(p, dt) {
   const newPress = p.fire && !p.prevFire;
   p.prevFire = p.fire;
@@ -113,13 +114,13 @@ function paddleUpdate(p, dt) {
       sound(170, 0.06, 'sawtooth', 240, 0.05);
       return;
     }
-    if (p.aim !== undefined) {   // the mouse is the easy mode: the Paddle jumps straight to the pointer, no speed cap
+    if (p.aim !== undefined) {
       const move = p.aim - p.z;
       p.z += move; p.vz = move / dt;
       return;
     }
     if (!p.dir || Math.sign(p.vz) !== p.dir) p.vz = 0;
-    const top = PADDLE_SPEED * (p.hustle ?? 1);   // a CPU level may move slower than a player can
+    const top = PADDLE_SPEED * (p.hustle ?? 1);
     if (p.dir) p.vz = THREE.MathUtils.clamp(p.vz + p.dir * PADDLE_ACCEL * dt, -top, top);
     const z = THREE.MathUtils.clamp(p.z + p.vz * dt, -PADDLE_MAX_Z, PADDLE_MAX_Z);
     if (z !== p.z + p.vz * dt) p.vz = 0;
@@ -130,26 +131,22 @@ function paddleUpdate(p, dt) {
       p.timer -= dt;
       if (p.timer <= 0 && p.step < 3) { p.step++; p.timer = TWIST_STEP_T; sound(170 + p.step * 40, 0.04, 'sawtooth', 240 + p.step * 40, 0.04); }
     } else {
-      p.twist = 'swing'; p.wound = p.step; p.t = p.step;   // the wind-up the Smash is paid by
+      p.twist = 'swing'; p.wound = p.step; p.t = p.step;
       noise(0.08, 0.08, 4000);
     }
   } else if (p.twist === 'swing') {
-    // the forward swing: a step every SWING_STEP_T, through upright to the overshoot
     p.vz = 0; p.t -= dt * swingRate(p);
     const peak = -OVERSHOOT[Math.max(1, p.wound)];
     if (p.t <= peak) { p.t = peak; p.twist = 'settle'; }
   } else if (p.twist === 'settle') {
-    // back from the overshoot to upright, at the same pace
-    p.vz = 0; p.t += dt * swingRate(p) / 2;   // settles at half the Swing's pace, so the overshoot reads
+    p.vz = 0; p.t += dt * swingRate(p) / 2;
     if (p.t >= 0) { p.t = 0; p.step = 0; p.twist = 'upright'; p.pending = false; }
   }
 }
 
-// The CPU opponent's play (cpuThink) is in cpu.js.
-
+// One rules step. It first keeps where things were, so draw() can blend towards the new spot by how far the
+// frame is into the next step: motion is smooth at any refresh rate instead of jumping 0, 1 or 2 steps a frame.
 function update(dt) {
-  // where things were before this step: draw() blends toward the new spot by how far the frame is into
-  // the next step, so motion is smooth at any refresh rate instead of jumping 0, 1 or 2 steps a frame
   ball.px = ball.x; ball.pz = ball.z;
   for (const p of paddles) p.pz = p.z;
   if (wasPressed('mouse')) toggleMouse();
@@ -158,8 +155,8 @@ function update(dt) {
   cpuTick(dt);
   if (introT < INTRO_T) introStep(dt);
   readInput();
-  for (const p of paddles) { p.prevRot = rotSim(p); p.prevZ = p.z; }   // where each face was, for the sweep test
-  const formed = introT >= INTRO_PADDLE_AT + INTRO_PADDLE_POP + INTRO_PADDLE_GROW;   // no moving a Paddle still taking shape
+  for (const p of paddles) { p.prevRot = rotSim(p); p.prevZ = p.z; }
+  const formed = introT >= INTRO_PADDLE_AT + INTRO_PADDLE_POP + INTRO_PADDLE_GROW;
   paddles.forEach((p, i) => { if (ctrl[i] !== 'off' && formed) paddleUpdate(p, dt); });
   if (phase === 'serve') {
     phaseT -= dt;
@@ -180,7 +177,7 @@ function update(dt) {
   score = players === 1 ? match.points[0] : 0;
 }
 
-// the opening's sounds and sparks, as each piece arrives
+// The opening's sounds and sparks, as each piece arrives.
 function introStep(dt) {
   const was = introT;
   introT = Math.min(INTRO_T, introT + dt);
@@ -209,7 +206,8 @@ function toTitle() {
   show('title');
 }
 
-// The Playground's own keys; true when it left for the title screen
+// The Playground's own keys; true when it left for the title screen. Serving again goes to the only player
+// when there is one, else either side, from a Serve's own speed.
 function playgroundKeys() {
   for (const [i, action] of [[0, 'one'], [1, 'two']]) if (wasPressed(action)) {
     ctrl[i] = CTRL_NEXT[ctrl[i]];
@@ -221,7 +219,6 @@ function playgroundKeys() {
     showMode();
   }
   if (wasPressed('reserve')) {
-    // serve again: to the only player when there is one (else either side), from the Serve's own speed
     const humans = [0, 1].filter(i => ctrl[i] === 'player');
     serveTo = humans.length === 1 ? paddles[humans[0]].side : random() < 0.5 ? -1 : 1;
     rallySpeed = SERVE_DX; smashes = 0;
@@ -241,55 +238,48 @@ function playgroundKeys() {
   return false;
 }
 
-// The Playground's Court ends: Walls. The Ball bounces back; a Smash burns out and the Rally length starts again.
+// The Playground's end Walls: the Ball bounces back at the Rally's speed, a Block's slowness and the Fire look
+// end, and the Rally length starts again.
 function endWallBounce(s) {
   ball.x = 2 * s * (HALF_W - R) - ball.x;
-  ball.vx = -s * rallySpeed;          // back at the Rally's speed: a Mishit's slowness and a Smash's fire end here
+  ball.vx = -s * rallySpeed;
   ball.smash = false; ball.dull = false;
   rallyLen = 0; returns = [0, 0];
   sound(200, 0.06, 'square', 160, 0.08);
   ripple(s * HALF_W, ball.z, 1);
 }
 
-// The Paddle's body: a capsule (its segment's half-length and radius), turned as it is drawn. The face test
-// above makes a Return; this catches what it can't: the Ball against a Paddle's ends or sides, or a Paddle
-// driven onto a Ball beside it. The Ball deflects off the surface at the touch, carried along by the Paddle's
-// own movement, and the touch is a plain Return (see below).
 const CAPSULE_HALF = PH - PW / 2, CAPSULE_R = PW / 2;
-const SIDE_PUSH = 0.35;   // the share of a Paddle's shove passed on to the Ball's speed
+const SIDE_PUSH = 0.35;
+// A touch of a Paddle's body, its capsule turned as drawn, where the face test can't see it: the Ball against
+// a Paddle's ends or sides, or a Paddle driven onto a Ball beside it. The touch is a Return (ADR-0013): the Ball
+// deflects off the surface, carried along by SIDE_PUSH of the Paddle's shove, and is never left stalled across
+// the Court or pushed through a Wall. Its knock sounds at most every 0.1 s.
 function sideContact(p) {
   const s = p.side, px = s * PADDLE_X;
-  // still coming at the face from the Net's side: the face test's (a turned Paddle's end juts out towards the Net)
-  const rot = rotSim(p), ax = Math.sin(rot), az = Math.cos(rot);   // the capsule's axis on the Court
-  // still coming at the face from the Net's side, within its length: the face test's
+  const rot = rotSim(p), ax = Math.sin(rot), az = Math.cos(rot);
   const [lx, lz] = toPaddle(p, ball.x, ball.z, p.z, rot);
   if (ball.vx * s > 0 && lx * s < -PW / 2 - R * 0.25 && Math.abs(lz) <= PH + R) return;
   const along = THREE.MathUtils.clamp((ball.x - px) * ax + (ball.z - p.z) * az, -CAPSULE_HALF, CAPSULE_HALF);
   let nx = ball.x - (px + ax * along), nz = ball.z - (p.z + az * along);
   const dist = Math.hypot(nx, nz), reach = R + CAPSULE_R;
-  if (dist >= reach + 0.02) { p.touching = false; return; }   // apart: the next touch is a new one
-  if (dist >= reach) return;                                  // resting against it: still the same touch
+  if (dist >= reach + 0.02) { p.touching = false; return; }
+  if (dist >= reach) return;
   if (dist < 1e-6) { nx = -s; nz = 0; } else { nx /= dist; nz /= dist; }
   ball.x += nx * (reach - dist); ball.z += nz * (reach - dist);
-  // pinned between a Paddle's end and a Wall: out sideways, never through the Wall
   const top = -HALF_H + R, bottom = HALF_H - R;
   if (ball.z < top || ball.z > bottom) {
     ball.z = THREE.MathUtils.clamp(ball.z, top, bottom);
     nx = Math.sign(ball.x - px) || -s; nz = 0;
     ball.x = px + nx * reach;
   }
-  // bounce off the surface, in the Paddle's frame: a moving Paddle steers the Ball the way it shoves it, and
-  // passes on SIDE_PUSH of the part of its movement driven into the Ball (sliding past or pulling away gives
-  // nothing): the Ball leaves at most that much faster than it came
   const speed0 = Math.hypot(ball.vx, ball.vz);
   const rz = ball.vz - p.vz, dot = ball.vx * nx + rz * nz;
   if (dot < 0) {
     ball.vx -= 2 * dot * nx;
     ball.vz = rz - 2 * dot * nz + p.vz;
   }
-  // never left stalled across the Court (a pinned Ball has nothing to bounce off): some of its speed goes across,
-  // away from the Paddle, keeping its speed (a Ball at rest is sent off at a crawl)
-  const push = Math.max(0, p.vz * nz) * SIDE_PUSH;   // the Paddle's speed into the Ball, the share it passes on
+  const push = Math.max(0, p.vz * nz) * SIDE_PUSH;
   const speed = Math.max(speed0, SERVE_DX * 0.5) + push, minVx = speed * 0.4;
   const speed1 = Math.hypot(ball.vx, ball.vz);
   if (speed1 > speed) { ball.vx *= speed / speed1; ball.vz *= speed / speed1; }
@@ -299,9 +289,6 @@ function sideContact(p) {
     ball.vz = (Math.sign(ball.vz) || Math.sign(nz) || 1) * Math.sqrt(now * now - minVx * minVx);
   }
   if (dot < 0 || nz === 0) {
-    // a touch (the Ball and the Paddle meeting, not staying in contact while it shoves) is a Return: it counts for the Rally
-    // and the Points (so a Serve touched is no Ace), a fast enough Smash Staggers the Paddle as any plain
-    // Return does, and it ends a Smash's or a Mishit's look; it never speeds the Rally up
     if (!p.touching) {
       p.touching = true;
       p.lastTouch = 'side';
@@ -311,7 +298,7 @@ function sideContact(p) {
       returns[p.side < 0 ? 0 : 1]++;
       if (staggers) staggerPaddle(p);
     }
-    if (clockT - (p.lastSide ?? -1) > 0.1) {   // the knock and its ripple at most every 0.1 s
+    if (clockT - (p.lastSide ?? -1) > 0.1) {
       p.lastSide = clockT;
       noise(0.05, 0.16, 1400); sound(260, 0.04, 'triangle', 200, 0.08);
       ripple(ball.x - nx * R, ball.z - nz * R, 0.6);
@@ -326,12 +313,12 @@ function sideContact(p) {
 // it. Returns where along the face it touched (for the segments and the Smash half), or null.
 function faceHit(p, bx0, bz0) {
   const s = p.side;
-  if (ball.vx * s <= 0) return null;                           // only a Ball coming at this Paddle
+  if (ball.vx * s <= 0) return null;
   const [lx0] = toPaddle(p, bx0, bz0, p.prevZ ?? p.z, p.prevRot ?? rotSim(p));
   const [lx1, lz1] = toPaddle(p, ball.x, ball.z, p.z, rotSim(p));
-  const before = lx0 * s + R + PW / 2, after = lx1 * s + R + PW / 2;   // the edge past the face, towards the back
+  const before = lx0 * s + R + PW / 2, after = lx1 * s + R + PW / 2;
   if (!(before <= 0 && after > 0 && Math.abs(lz1) <= PH + R)) return null;
-  [ball.x, ball.z] = fromPaddle(p, -s * (PW / 2 + R), lz1);   // set on the face, where it touched
+  [ball.x, ball.z] = fromPaddle(p, -s * (PW / 2 + R), lz1);
   return lz1;
 }
 
@@ -367,21 +354,19 @@ function staggerPaddle(p) {
   sound(90, 0.45, 'square', 55, 0.12); shake = Math.max(shake, 0.5);
 }
 
-// A Smashed Ball fast enough to Stagger whatever meets it but a Smash or a Mishit.
+// A Smashed Ball fast enough to Stagger a Paddle that meets it with a Plain Return or its side (ADR-0008).
 const ballStaggers = () => ball.smash && rallySpeed >= STAGGER_DX - 0.01;
 
+// The Return of a Ball that met p's face `along` from its centre: a Plain Return, a Smash or a Block. Every
+// Return leaves relative to the face's tilt, keeping the Ball's speed across the Court (ADR-0011). A Smash
+// catches for a blink only, and cracks before its boom, or the boom is heard as arriving after the hit.
 function hit(p, along) {
   const s = p.side, out = -s, me = s < 0 ? 0 : 1;
-  const incoming = Math.abs(ball.vx), rel = along;   // where along the (turned) face it touched
+  const incoming = Math.abs(ball.vx), rel = along;
   let kind = 'upright';
-  // no Block: a Paddle still held in its Twist returns the Ball plainly; only the Swing changes the Return
   if (p.twist === 'swing') kind = (Math.sign(rel) || p.face) === p.face ? 'smash' : 'mishit';
   const staggered = kind === 'upright' && ballStaggers();
-  p.lastTouch = kind;   // how this Paddle last touched the Ball: 'upright', 'smash', 'mishit', or 'side'
-  // The face line's tilt, as the angle its outward normal makes with straight across the Court (towards the
-  // top Wall negative): every Return leaves relative to it. A Return's angle on the face (its segment and
-  // English, or square to it for a Smash or a Mishit) is turned by this, then held within RETURN_MAX_ANGLE,
-  // and the Ball keeps its speed across the Court: only the angle changes.
+  p.lastTouch = kind;
   const faceAngle = s * rotSim(p);
   const leave = (across, onFace) => across * Math.tan(THREE.MathUtils.clamp(Math.atan2(onFace, across) + faceAngle, -RETURN_MAX_ANGLE, RETURN_MAX_ANGLE));
   let speed, vz;
@@ -390,25 +375,23 @@ function hit(p, along) {
     speed = rallySpeed;
     const seg = THREE.MathUtils.clamp(Math.floor((rel + PH + R) / (2 * (PH + R)) * 8), 0, 7);
     vz = leave(speed, THREE.MathUtils.clamp(RETURN_DY[seg] + p.vz * ENGLISH, -ENGLISH_CLAMP, ENGLISH_CLAMP));
-    shake = Math.max(shake, 0.25); p.squash = 1;   // no hit stop: a plain Return flows straight on
-    sound(330 * Math.pow(2, Math.min(smashes, 24) / 6), 0.07, 'square', undefined, 0.1);   // pitch tells the Rally's speed
+    shake = Math.max(shake, 0.25); p.squash = 1;
+    sound(330 * Math.pow(2, Math.min(smashes, 24) / 6), 0.07, 'square', undefined, 0.1);
     burst(ball.x, ball.z, 10, p.colour, 5);
   } else if (kind === 'smash') {
     const wound = p.wound || 1;
     smashes += SMASH_GAIN[wound];
     rallySpeed = Math.min(SERVE_DX + smashes * SMASH_STEP, MAX_DX);
     speed = rallySpeed;
-    vz = leave(speed, 0);   // square to the face
+    vz = leave(speed, 0);
     ball.smash = true;
     hitstop = SMASH_HITSTOP; shake = Math.max(shake, 0.4 + wound * 0.2); p.squash = 1 + wound * 0.3;
-    // a sharp crack on the contact itself, then a short boom under it: without the crack's attack the
-    // boom's low slide is heard as arriving after the hit
     sound(1500, 0.045, 'square', 600, 0.14); noise(0.05, 0.32, 9000);
     sound(170, 0.2, 'sawtooth', 60, 0.13); noise(0.16, 0.14, 2500);
     burst(ball.x, ball.z, 15 + wound * 15, C('orange'), 7 + wound * 3);
   } else {
     speed = Math.max(SERVE_DX, incoming * MISHIT_FACTOR);
-    vz = leave(speed, 0);   // square to the face
+    vz = leave(speed, 0);
     ball.dull = true; p.give = 1;
     noise(0.15, 0.22, 350); sound(150, 0.16, 'triangle', 70, 0.12);
   }
@@ -420,6 +403,7 @@ function hit(p, along) {
   ripple(ball.x, ball.z, kind === 'smash' ? 2.2 : 1.2);
 }
 
+// The Ball left the Court past side s: the Match scores it, and the jingle and sparks tell whom it went for.
 function miss(s) {
   const loser = s < 0 ? 0 : 1, winner = 1 - loser;
   const youLost = players === 1 && loser === 0;
@@ -429,7 +413,6 @@ function miss(s) {
   if (ace) {
     pointsBoards[winner].pop = 1;
     if (youLost) {
-      // Aced by the CPU: a slow, falling minor line with a low sawtooth growl under it.
       noise(0.25, 0.2, 600);
       [392, 330, 277, 220].forEach((f, i) => setTimeout(() => { sound(f, 0.16, 'square', f * 0.97, 0.08); sound(f / 2, 0.16, 'sawtooth', f / 2 * 0.95, 0.05); }, 100 + i * 140));
     } else {
@@ -458,10 +441,13 @@ function finish() {
 }
 
 // The title and help screens quote the Match's numbers: fill them from match.js, so they can't drift.
-for (const [cls, value] of [['rule-serves', MATCH_SERVES], ['rule-return', POINTS_PER_RETURN],
-  ['rule-half', POINTS_PER_RETURN / 2], ['rule-ace', ACE_BONUS]]) {
-  for (const el of document.getElementsByClassName(cls)) el.textContent = value;
+function fillRuleNumbers() {
+  for (const [cls, value] of [['rule-serves', MATCH_SERVES], ['rule-return', POINTS_PER_RETURN],
+    ['rule-half', POINTS_PER_RETURN / 2], ['rule-ace', ACE_BONUS]]) {
+    for (const el of document.getElementsByClassName(cls)) el.textContent = value;
+  }
 }
+fillRuleNumbers();
 
 function screenInput(code) {
   if (ACTIONS.mouse.includes(code)) { toggleMouse(); return true; }

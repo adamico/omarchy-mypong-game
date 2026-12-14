@@ -1,12 +1,9 @@
 'use strict';
 
-// ---------- the Match: Points, Aces, Serves left and how it ends (ADR-0002) ----------
-// Players are indexes: 0 is cyan, 1 is orange. The Playground has no Match.
-// Loaded before game.js, which sizes the opening by MATCH_SERVES, and by Node for test/match.test.js:
-// it touches no THREE, DOM or sound.
 const POINTS_PER_RETURN = 10, ACE_BONUS = 50, MATCH_SERVES = 9;
 
-// A fresh Match: both players' Points at zero, every Serve left, the first Serve to cyan.
+// A fresh Match (ADR-0002): both players' Points at zero, every Serve left, the first Serve to cyan.
+// Players are indexes: 0 is cyan, 1 is orange.
 function newMatch() {
   const points = [0, 0];
   let servesLeft = MATCH_SERVES, serveTo = 0, winner = null;
@@ -15,10 +12,13 @@ function newMatch() {
   return {
     get points() { return [...points]; },
     get servesLeft() { return servesLeft; },
-    get serveTo() { return serveTo; },   // the player the next Serve goes towards
+    // The player the next Serve goes towards.
+    get serveTo() { return serveTo; },
     get over() { return over(); },
-    get winner() { return winner; },     // 0 or 1 once over, else null
-    get extraServe() { return extraServe(); },   // the next Serve is an Extra Serve
+    // 0 or 1 once the Match is over, else null.
+    get winner() { return winner; },
+    // Whether the next Serve is an Extra Serve.
+    get extraServe() { return extraServe(); },
 
     // The Ball left the Court past player `past`, after `returns` Returns by each player in that Rally.
     // No Return at all is an Ace: the opponent earns the bonus and the Serve is taken again. Otherwise it is

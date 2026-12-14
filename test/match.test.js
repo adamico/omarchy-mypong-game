@@ -1,5 +1,4 @@
 'use strict';
-// Run with: node --test test/
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { newMatch, POINTS_PER_RETURN, ACE_BONUS, MATCH_SERVES } = require('../src/match.js');
@@ -14,7 +13,7 @@ function levelMisses(match, n) {
 // Uses up every Serve with the Points level, so the next Serve is an Extra Serve.
 function toExtraServe(match) {
   levelMisses(match, MATCH_SERVES - 1);
-  match.ballLeft(CYAN, [2, 1]);   // cyan earns 2 × 5, orange 1 × 10
+  match.ballLeft(CYAN, [2, 1]);
 }
 
 test('a Match starts at zero, with every Serve left, serving to cyan', () => {
@@ -68,7 +67,7 @@ test('Points level when no Serves are left bring an Extra Serve', () => {
 test('an Extra Serve that leaves the Points level brings another', () => {
   const match = newMatch();
   toExtraServe(match);
-  const out = match.ballLeft(CYAN, [2, 1]);   // cyan earns 2 × 5, orange 1 × 10
+  const out = match.ballLeft(CYAN, [2, 1]);
   assert.deepEqual(out.earned, [10, 10]);
   assert.equal(out.over, false);
   assert.equal(out.extraServe, true);

@@ -1,8 +1,5 @@
 'use strict';
 
-// =============================================================================
-// THE FRAME, PART TWO: screens, rounds and the loop. Keep it.
-// =============================================================================
 $('best').textContent = best === null ? '—' : formatScore(best);
 
 function show(next) {
@@ -11,19 +8,19 @@ function show(next) {
   $('attract-prompt').classList.toggle('show', next === 'attract');
 }
 
-// as: 'playing', or 'attract' for Attract mode
+// as: 'playing', or 'attract' for Attract mode. The key that started the round is not its first move.
 function startRound(as = 'playing') {
   _reseed();
   reset();
-  _stepPressed.clear();               // the key that started the round is not its first move
+  _stepPressed.clear();
   _stepClicks.clear();
   show(as);
   sound(440, 0.12, 'square', 880);
 }
 
+// The round is over, won or not. A first round that scored nothing sets no best worth cheering.
 function endRound(won, { title, detail } = {}) {
   if (state !== 'playing') return;
-  // A first round that scored nothing sets no best worth cheering.
   const isBest = BEST_IS === 'lower' ? won && (best === null || score < best) : score > (best ?? 0);
   if (isBest) { best = score; saved.set('best', best); $('best').textContent = formatScore(best); }
   $('over-title').textContent = title ?? (won ? 'YOU WIN' : 'GAME OVER');
@@ -34,7 +31,6 @@ function endRound(won, { title, detail } = {}) {
 
 for (const line of document.querySelectorAll('.leave')) line.hidden = history.length <= 1;
 
-// The loop: keys → fixed-step simulation → draw → render. Game rules never run in draw.
 const STEP = 1 / 120, _clock = new THREE.Clock();
 let _accumulator = 0;
 
@@ -51,30 +47,32 @@ function _runSteps(dt) {
   }
 }
 
+// Every frame: keys, then fixed steps of play, then draw and render; the rules never run in draw. A frame
+// is worth at most 0.1 s, so a hidden window does not leap ahead.
 function frame() {
-  const dt = Math.min(_clock.getDelta(), 0.1);       // a hidden window must not leap ahead
+  const dt = Math.min(_clock.getDelta(), 0.1);
 
   if (wasPressed('mute')) { _muted = !_muted; saved.set('muted', _muted); notice(_muted ? 'SOUND OFF' : 'SOUND ON'); }
   if (wasPressed('glow')) { glowOn = !glowOn; saved.set('glow', glowOn); notice(glowOn ? 'GLOW ON' : 'GLOW OFF'); }
   if (wasPressed('trail')) { trailOn = !trailOn; saved.set('trail', trailOn); notice(trailOn ? 'TRAIL ON' : 'TRAIL OFF'); }
   if (state === 'attract') {
     attractInput([..._pressed], _clicks.size > 0);
-    if (state === 'attract') _runSteps(dt);   // a key that left it acts on nothing else this frame
+    if (state === 'attract') _runSteps(dt);
   } else if (state === 'help') {
     if (_pressed.size) show(_helpFrom);
   } else if (wasPressed('help') && state !== 'playing') {
     _helpFrom = state;
     show('help');
   } else if ((state === 'title' || state === 'over' || state === 'won') && wasPressed('pause') && history.length > 1) {
-    history.back();                                      // back to Game Vibes, which opened the game
+    history.back();
   } else if (state === 'title' || state === 'over' || state === 'won') {
     const kept = typeof screenInput === 'function' && [..._pressed].some(code => screenInput(code));
-    if (!kept && state !== 'title' && (wasPressed('action') || wasClicked(0))) startRound();   // the title starts only on 1, 2 or 3
+    if (!kept && state !== 'title' && (wasPressed('action') || wasClicked(0))) startRound();
     if (state === 'title') attractIdle(dt, _pressed.size > 0 || _clicks.size > 0);
   } else if (state === 'paused') {
     if (wasPressed('pause')) show('playing');
-    else if (wasPressed('leave') && history.length > 1) history.back();   // back to Game Vibes, mid-round
-    else if (wasPressed('title')) toTitle();                               // back to the title screen
+    else if (wasPressed('leave') && history.length > 1) history.back();
+    else if (wasPressed('title')) toTitle();
   } else if (wasPressed('pause')) {
     show('paused');
   } else {

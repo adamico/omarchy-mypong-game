@@ -1,6 +1,6 @@
 # A fixed palette, not the desktop's theme
 
-The game draws in one fixed palette whatever the desktop's theme: Vantablack's black and white, with the hues from the C64's own palette. It ignores the colours Game Vibes passes in, although Game Vibes games are meant to follow the theme. A theme's named colours do not keep their meaning: Lupine's `cyan` and `orange` are both blue and Rosé Pine's are both salmon, so the two sides, their Points and their goal lines could not be told apart, and the Fire look could burn blue. The Court floating in a starfield also needs a dark background, and a light theme turned the Ball black and washed out the glows.
+The game draws in one fixed palette whatever the desktop's theme: Vantablack's black and white, with the hues from the C64's own palette (Colodore, as in the original's `art/c64-colodore.gpl`), a few of them lifted so they read on a dark Court. It ignores the colours Game Vibes passes in, although Game Vibes games are meant to follow the theme. A theme's named colours do not keep their meaning: Lupine's `cyan` and `orange` are both blue and Rosé Pine's are both salmon, so the two sides, their Points and their goal lines could not be told apart, and the Fire look could burn blue. The Court floating in a starfield also needs a dark background, and a light theme turned the Ball black and washed out the glows.
 
 ## Considered Options
 

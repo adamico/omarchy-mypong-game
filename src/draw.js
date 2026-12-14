@@ -1,6 +1,5 @@
 'use strict';
 
-// ---------- juice (looks only) ----------
 let noticeTimer = null;
 function notice(text) {
   const el = $('notice');
@@ -41,17 +40,11 @@ function paintPoints(board, value, colour) {
 
 const _fire = new THREE.Color(), _tmp = new THREE.Color();
 let clockT = 0;
-// The Playground's speed readout: the Ball's speed across the Court (what a Smash, a Mishit or the Rally
-// speed changes), as a multiple of the Serve's too, with a pop for every change.
 let shownSpeed = 0;
-// ---------- hitboxes (Playground, H): what the collision code uses, drawn over everything ----------
-// a Paddle's body: the capsule the side contacts and deflections test (turns with the Twist); its face: the
-// upright line a Return is made on (the face test ignores the Twist), its Smash and Mishit halves coloured
-// while turned; the Ball: its collision circle.
 let hitboxes, showHitboxes = false, ballBox;
 const HIT_RED = new THREE.Color(PALETTE.red), HIT_RED_DIM = new THREE.Color(PALETTE.red).lerp(new THREE.Color(PALETTE.background), 0.55);
-const GOAL_X = HALF_W + R * 2;   // past this the Ball's centre is a goal; the goal lines are drawn here
-const HIT_Y = 0.45;   // the height of the Paddles' and the Ball's centres, where the collisions are worked out
+const GOAL_X = HALF_W + R * 2;
+const HIT_Y = 0.45;
 function outline(points, colour) {
   const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points),
     new THREE.LineBasicMaterial({ color: colour, depthTest: false, transparent: true, opacity: 0.95 }));
@@ -64,6 +57,8 @@ function segment(a, b, colour) {
   line.renderOrder = 10;
   return line;
 }
+// The Playground's hitboxes (H), drawn over everything, as the collisions use them: each Paddle's capsule, its
+// face line reaching PH + R either side of its centre, and the Ball's collision circle.
 function buildHitboxes() {
   hitboxes = new THREE.Group();
   hitboxes.visible = false;
@@ -75,7 +70,6 @@ function buildHitboxes() {
     const body = outline(capsule, HIT_RED);
     p.hitBody = body;
     hitboxes.add(body);
-    // the face: ball centres within PH + R of the Paddle's centre make a Return when the Ball's edge crosses it
     const x = -p.side * CAPSULE_R;
     p.hitFace = [-1, 1].map(end => {
       const line = segment(new THREE.Vector3(x, 0, 0), new THREE.Vector3(x, 0, end * (PH + R)), HIT_RED);
@@ -89,6 +83,8 @@ function buildHitboxes() {
   ballBox = outline(ring, HIT_RED);
   hitboxes.add(ballBox);
 }
+// The hitboxes turn with the Twist; while a Paddle is turned, its Backward half's face line is bright and its
+// Forward half's dim.
 function drawHitboxes() {
   if (!hitboxes.visible) return;
   paddles.forEach((p, i) => {
@@ -100,8 +96,7 @@ function drawHitboxes() {
     for (const face of p.hitFace) {
       face.visible = on;
       face.position.set(p.side * PADDLE_X, HIT_Y, p.z);
-      face.rotation.y = rotSim(p);   // the face turns with the Twist
-      // all red; while turned, the Smash half bright and the Mishit half dim
+      face.rotation.y = rotSim(p);
       face.material.color.copy(!smashZone || face.userData.end === p.face ? HIT_RED : HIT_RED_DIM);
       face.material.opacity = !smashZone ? 0.95 : face.userData.end === p.face ? 1 : 0.5;
     }
@@ -110,6 +105,8 @@ function drawHitboxes() {
   ballBox.position.set(ball.x, HIT_Y, ball.z);
 }
 
+// The Playground's speed readout: the Ball's speed across the Court, as a multiple of the Serve's too, with a
+// pop for every change.
 function drawSpeed() {
   if (!PLAYGROUND()) return;
   const speed = phase === 'rally' ? Math.abs(ball.vx) : 0;
@@ -126,9 +123,9 @@ function drawSpeed() {
     + (rallySpeed >= STAGGER_DX - 0.01 ? ' · Smashes Stagger' : '') + look;
 }
 
-// each tag sits on the Net side of its Paddle, follows it, appears once the Paddle has formed, then fades
 const _tagPos = new THREE.Vector3();
 $('mouse-mode').textContent = mouseLabel().toLowerCase();
+// Each tag sits on the Net side of its Paddle, follows it, appears once the Paddle has formed, then fades.
 function drawTags(dt, onTitle) {
   const formedAt = INTRO_PADDLE_AT + INTRO_PADDLE_POP + INTRO_PADDLE_GROW * 0.5;
   paddles.forEach((p, i) => {
@@ -146,6 +143,9 @@ function drawTags(dt, onTitle) {
   });
 }
 
+// Looks only, every frame in every state. The Swing is followed closely so its overshoot shows; a turned body dims
+// so its lit stripe stands out; the Fire look stops short of the pale yellow, which burns out white; a spark fades
+// slowly at first, so it stays orange; the Backdrop flows only in a Rally, faster with the Speed steps.
 function draw(dt, alpha = 1) {
   const lerp = (a, b) => a === undefined ? b : a + (b - a) * alpha;
   drawSpeed();
@@ -153,10 +153,8 @@ function draw(dt, alpha = 1) {
   const live = state !== 'paused';
   if (live) clockT += dt;
   drawSky(live ? dt : 0);
-  // The title screen (and its help) shows an empty Court: no Paddles, score or Ball under the card
   const onTitle = state === 'title' || (state === 'help' && _helpFrom === 'title');
   paddles.forEach((p, i) => { p.group.visible = !onTitle && ctrl[i] !== 'off'; });
-  // Points and Rally length on the Court
   const pts = match ? match.points : [0, 0];
   for (let i = 0; i < 2; i++) {
     const board = pointsBoards[i];
@@ -165,7 +163,6 @@ function draw(dt, alpha = 1) {
     if (live) board.pop = Math.max(0, board.pop - dt * 2);
     board.mesh.scale.setScalar(1 + board.pop * 0.35 * Math.sin(Math.min(1, board.pop) * Math.PI));
   }
-  // the goal lines hum: a fast flicker on a slow pulse
   goalLines.forEach((line, i) => {
     const hum = 0.85 + 0.1 * Math.sin(clockT * 3 + i * 2) + 0.05 * Math.sin(clockT * 47 + i * 5);
     line.userData.glowMat.opacity = line.userData.base * hum;
@@ -177,7 +174,7 @@ function draw(dt, alpha = 1) {
   });
   serveDots.forEach((dot, i) => {
     dot.visible = !onTitle && !PLAYGROUND();
-    const since = introT - (INTRO_DOT_AT + i * INTRO_DOT_GAP);   // into this dot's filling, in the opening
+    const since = introT - (INTRO_DOT_AT + i * INTRO_DOT_GAP);
     const filling = introT < INTRO_T;
     const on = i < (match ? match.servesLeft : 0) && (!filling || since >= 0);
     if (filling && !onTitle) dot.scale.setScalar(since < 0 ? 0.35 : 0.35 + 0.65 * easeOutBack(since / INTRO_DOT_POP));
@@ -190,16 +187,13 @@ function draw(dt, alpha = 1) {
   document.body.style.cursor = state === 'playing' && mouseFor ? 'none' : '';
   syncLock();
 
-  // Paddles
   for (const p of paddles) {
     const amount = twistNow(p);
-    const target = Math.sign(amount) * Math.atan(slopeAt(Math.abs(amount))) * 1.6;   // as rotSim, before the side's sign
-    // the Swing is followed closely, so its overshoot shows; the Twist's steps ease in
+    const target = Math.sign(amount) * Math.atan(slopeAt(Math.abs(amount))) * 1.6;
     p.angle = THREE.MathUtils.damp(p.angle, target, p.twist === 'twist' ? 30 : 160, dt);
     p.lean.rotation.y = (p.side < 0 ? -p.face : p.face) * p.angle;
     if (live) { p.squash = Math.max(0, p.squash - dt * 5); p.give = Math.max(0, p.give - dt * 5); p.stagFlash = Math.max(0, p.stagFlash - dt); }
     const sq = Math.min(1, p.squash);
-    // the opening: a ball as wide as the Paddle pops in, then stretches out from both ends into the Paddle
     const pt = introT - INTRO_PADDLE_AT, pop = easeOutBack(pt / INTRO_PADDLE_POP), grow = easeOutBack((pt - INTRO_PADDLE_POP) / INTRO_PADDLE_GROW);
     p.body.morphTargetInfluences[0] = 1 - grow;
     p.lean.scale.setScalar(Math.max(0.001, pop));
@@ -212,12 +206,10 @@ function draw(dt, alpha = 1) {
     p.group.position.set(p.side * PADDLE_X + p.side * p.give * 0.3 + tremble, 0.45, lerp(p.pz, p.z));
     p.body.material.emissive.copy(p.colour);
     if (p.stagFlash > 0 && Math.floor(clockT * 25) % 2) p.body.material.emissive.copy(C('red'));
-    const turned = p.twist === 'twist' || p.twist === 'swing';   // the Smash zone is live
+    const turned = p.twist === 'twist' || p.twist === 'swing';
     const swinging = turned || p.twist === 'settle';
-    // turned, the body dims so its lit stripe is not lost in the glow
     p.body.userData.dim = THREE.MathUtils.damp(p.body.userData.dim ?? 0, swinging ? 1 : 0, 20, dt);
     p.body.material.emissiveIntensity = ((DARK ? 0.055 : 0.015) + sq * 0.1) * (1 - p.body.userData.dim * 0.75);
-    // show the Backward half while turned: the Smash zone
     for (const mark of p.marks) {
       const hot = turned && mark.userData.end === p.face, cold = turned && !hot;
       const m = mark.material;
@@ -225,20 +217,19 @@ function draw(dt, alpha = 1) {
       const h = m.userData.heat;
       m.color.copy(C('foreground')).lerp(C('yellow'), Math.max(0, h));
       m.emissive.copy(m.color);
-      m.color.lerp(C('background'), Math.max(0, -h) * 0.8);   // the other half goes dark for contrast
+      m.color.lerp(C('background'), Math.max(0, -h) * 0.8);
       m.emissive.copy(m.color);
       m.emissiveIntensity = (DARK ? 0.8 : 0.2) + Math.max(0, h) * (DARK ? 0.9 : 0.6) - Math.max(0, -h) * (DARK ? 0.7 : 0.2);
     }
   }
 
-  // the Ball
   const serving = phase === 'serve' && inPlay();
   ballMesh.visible = !onTitle && phase !== 'out' && phase !== 'done' && !(serving && Math.floor(clockT * 6) % 2 && phaseT < SERVE_PAUSE - 0.1);
   ballMesh.position.set(lerp(ball.px, ball.x), 0.45, lerp(ball.pz, ball.z));
   if (ball.smash) {
-    _fire.copy(C('orange')).lerp(C('yellow'), (Math.sin(clockT * 60) + 1) / 2 * 0.45);   // never all the way to the pale yellow, which burns out white
+    _fire.copy(C('orange')).lerp(C('yellow'), (Math.sin(clockT * 60) + 1) / 2 * 0.45);
     ballMesh.material.color.copy(_fire); ballMesh.material.emissive.copy(_fire);
-    ballMesh.material.emissiveIntensity = DARK ? 0.75 : 0.5;   // enough to burn, not so much the glow turns it white
+    ballMesh.material.emissiveIntensity = DARK ? 0.75 : 0.5;
     ballMesh.scale.setScalar(1.15 + Math.sin(clockT * 50) * 0.08);
     if (live && inPlay()) {
       const d = partData;
@@ -256,7 +247,7 @@ function draw(dt, alpha = 1) {
     ballMesh.material.emissiveIntensity = ball.dull ? 0.2 : (DARK ? 0.9 : 0.25);
     ballMesh.scale.setScalar(1);
   }
-  if (introT < INTRO_T) {   // the opening: the Ball arrives last, popping in at the serve spot
+  if (introT < INTRO_T) {
     const bt = introT - INTRO_BALL_AT;
     ballMesh.visible = ballMesh.visible && bt > 0;
     ballMesh.scale.setScalar(Math.max(0.001, easeOutBack(bt / INTRO_BALL_POP)) * ballMesh.scale.x);
@@ -274,10 +265,9 @@ function draw(dt, alpha = 1) {
     g.visible = trailOn && !!h && ballMesh.visible;
     if (h) { g.position.set(h[0], 0.45, h[1]); g.scale.setScalar(0.85 - i * 0.1); }
     g.material.color.copy(ball.smash ? C('orange') : ball.dull ? C('muted') : C('foreground'));
-    g.material.opacity = (0.35 - i * 0.05) * (ball.smash ? 1.8 : 1) * Math.min(1, Math.hypot(ball.vx, ball.vz) / 20);   // a Smashed Ball's trail burns brighter
+    g.material.opacity = (0.35 - i * 0.05) * (ball.smash ? 1.8 : 1) * Math.min(1, Math.hypot(ball.vx, ball.vz) / 20);
   });
 
-  // ripples, sparks, dust
   for (const ring of ripples) {
     if (live) ring.userData.age = Math.min(1, ring.userData.age + dt * 3);
     const a = ring.userData.age;
@@ -292,7 +282,7 @@ function draw(dt, alpha = 1) {
     for (let k = 0; k < 3; k++) d.pos[i * 3 + k] += d.vel[i * 3 + k] * dt;
     if (d.pos[i * 3 + 1] < 0.05) { d.pos[i * 3 + 1] = 0.05; d.vel[i * 3 + 1] *= -0.4; }
     const f = Math.max(0, d.life[i] / d.max[i]);
-    _tmp.copy(d.base[i]).multiplyScalar(DARK ? Math.sqrt(f) * 1.8 : 1);   // fading slowly at first, so a spark stays orange, not brown
+    _tmp.copy(d.base[i]).multiplyScalar(DARK ? Math.sqrt(f) * 1.8 : 1);
     d.col[i * 3] = _tmp.r; d.col[i * 3 + 1] = _tmp.g; d.col[i * 3 + 2] = _tmp.b;
     if (!DARK && f < 0.05) d.pos[i * 3 + 1] = -50;
   }
@@ -303,8 +293,6 @@ function draw(dt, alpha = 1) {
     for (let i = 0; i < dp.length; i += 3) { dp[i] += dt * 0.3; dp[i + 1] += Math.sin(clockT + i) * dt * 0.05; if (dp[i] > HALF_W) dp[i] = -HALF_W; }
     dust.geometry.attributes.position.needsUpdate = true;
   }
-  // the Backdrop steps only while the Ball is in play, faster with each Smash; gone on the end screens
-  // it flows only while the Ball is in play, easing faster with each Smash and settling during a Serve
   const every = BACKDROP_EVERY[smashes >= 3 ? 2 : smashes >= 1 ? 1 : 0];
   if (state !== 'paused') {
     backdropRate = THREE.MathUtils.damp(backdropRate, inPlay() && phase === 'rally' ? 1 / every : 0, 2.5, dt);

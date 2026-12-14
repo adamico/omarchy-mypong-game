@@ -1,13 +1,8 @@
 'use strict';
 
-// ---------- Adaptive: a CPU opponent's skill and what it has learnt of its opponent ----------
-// One per Adaptive CPU Paddle: the one a player faces is loaded from storage and saved after every Rally;
-// each side of Attract mode has a fresh one that is never saved. cpu.js turns the skill into its level's
-// numbers and asks the leanings when it plans a Shot. Loaded before cpu.js, and by Node for
-// test/adaptive.test.js: it touches no THREE, DOM or storage.
 const ADAPTIVE_SHOTS = ['plain', 'smash', 'place', 'ricochet'];
-const ADAPTIVE_STEP = 0.25;        // the skill's move (in levels) for each Rally it or its opponent Misses
-const ADAPTIVE_ACE_WEIGHT = 1.5;   // an Ace moves it this many times as far
+const ADAPTIVE_STEP = 0.25;
+const ADAPTIVE_ACE_WEIGHT = 1.5;
 
 // A book of [tries, the opponent's Misses] per Shot and per side of the opponent (up: the Ball sent above
 // them). Anything in `raw` that is not a well-formed count is dropped, so a damaged save starts afresh.
@@ -23,8 +18,9 @@ function adaptiveBook(raw) {
 // how much the book favours a Shot or a side: the opponent's Misses per try (a few tries' worth of doubt)
 const adaptiveRate = ([tries, misses]) => (misses + 1) / (tries + 4);
 
+// An Adaptive CPU opponent's skill and what it has learnt of its opponent, one per Adaptive Paddle.
 // skill: where it starts, 0 (the weakest level) to top (the strongest); book: what it starts knowing;
-// save(skill, book): called after every Rally, for the one kept between visits.
+// save(skill, book): called after every Rally, only for the one a player faces, kept between visits.
 function newAdaptive({ skill = 1, book = null, top = 3, save = null } = {}) {
   const clampSkill = s => Math.min(top, Math.max(0, Number(s) || 0));
   let level = clampSkill(skill), last = null;
@@ -32,7 +28,8 @@ function newAdaptive({ skill = 1, book = null, top = 3, save = null } = {}) {
   const sideKey = side => side < 0 ? 'up' : 'down';
   return {
     get skill() { return level; },
-    get book() { return adaptiveBook(counts); },   // a copy
+    // A copy of what it has learnt, so it cannot be changed from outside.
+    get book() { return adaptiveBook(counts); },
 
     // It played `shot`, sending the Ball to `side` of its opponent (-1 above them, 1 below).
     sent(shot, side) {
@@ -41,8 +38,9 @@ function newAdaptive({ skill = 1, book = null, top = 3, save = null } = {}) {
       last = { shot, side };
     },
 
-    // The Rally ended: `lost` if past this side, `ace` if by an Ace. It steps up when it lost, eases off when
-    // its opponent did, and counts its last Shot as one that works when the opponent Missed it.
+    // The Rally ended: `lost` if past this side, `ace` if by an Ace. It steps up ADAPTIVE_STEP levels when it
+    // lost, eases off as much when its opponent did (an Ace ADAPTIVE_ACE_WEIGHT times as far), and counts its
+    // last Shot as one that works when the opponent Missed it.
     rallyEnded(lost, ace) {
       if (!lost && !ace && last) {
         counts.shot[last.shot][1]++;

@@ -1,5 +1,4 @@
 'use strict';
-// Run with: node --test test/
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { newAdaptive, ADAPTIVE_STEP, ADAPTIVE_ACE_WEIGHT } = require('../src/adaptive.js');
@@ -42,7 +41,7 @@ test('a Shot that came back counts as a try only', () => {
   const a = newAdaptive();
   a.sent('smash', 1);
   a.sent('plain', 1);
-  a.rallyEnded(true, false);   // then it Missed
+  a.rallyEnded(true, false);
   assert.deepEqual(a.book.shot.smash, [1, 0]);
   assert.deepEqual(a.book.shot.plain, [1, 0]);
 });
@@ -52,7 +51,7 @@ test('only the last Shot of the Rally is credited, once', () => {
   a.sent('smash', 1);
   a.sent('ricochet', -1);
   a.rallyEnded(false, false);
-  a.rallyEnded(false, false);   // a next Rally with no Shot of its own
+  a.rallyEnded(false, false);
   assert.deepEqual(a.book.shot.smash, [1, 0]);
   assert.deepEqual(a.book.shot.ricochet, [1, 1]);
 });

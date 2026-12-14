@@ -36,9 +36,6 @@
   .tag { position: fixed; left: 0; top: 0; font-size: 26px; font-weight: bold; letter-spacing: 4px; pointer-events: none; opacity: 0; text-shadow: 0 0 12px var(--background); white-space: nowrap; }
   #help table { margin: 12px auto; border-spacing: 20px 6px; font-size: 18px; text-align: left; }
 </style>
-<!-- three.js 0.180 and its bloom passes, as one global THREE. Game Vibes keeps
-     three.min.js beside the games, since a page opened from a file can load a
-     script next to it but not a module. -->
 <script src="../three.min.js"></script>
 </head>
 <body>
@@ -98,9 +95,6 @@
   <p class="dim">Press any key to close</p>
 </div></div>
 
-<!-- The game, as plain scripts loaded in order: a page opened from a file can load a script
-     beside it but not import a module. They share one global scope, so a file may use what an
-     earlier one declares, and at load time only that. -->
 <script src="src/settings.js"></script>
 <script src="src/match.js"></script>
 <script src="src/frame.js"></script>

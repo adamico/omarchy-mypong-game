@@ -1,27 +1,27 @@
 'use strict';
 
-// ---------- the sky: the Court floats over a starfield ----------
-// Stars far below, of every size and brightness, drifting at speeds by depth (near ones faster) and
-// twinkling; now and then a comet. Its randomness is Math.random: it must not move the game's seeded rounds.
 const SKY_W = 130, SKY_NEAR = -28, SKY_FAR = -75;
 let stars, comets = [], cometWait = 6;
+// The starfield the Court floats over: stars far below, of every size and brightness, most faint, drifting
+// faster the nearer they are, and twinkling. A star's info is its size in pixels, brightness, drift speed and
+// twinkle phase.
 function buildSky() {
   const N = 3200, pos = new Float32Array(N * 3), tint = new Float32Array(N * 3), info = new Float32Array(N * 4);
   const base = DARK ? C('foreground').lerp(new THREE.Color('#ffffff'), 0.45) : C('foreground');
   const hues = ['blue', 'yellow', 'cyan', 'orange', 'red'].map(C);
   for (let i = 0; i < N; i++) {
-    const depth = Math.random();                                     // 0 near, 1 far
+    const depth = Math.random();
     pos[i * 3] = (Math.random() * 2 - 1) * SKY_W;
     pos[i * 3 + 1] = THREE.MathUtils.lerp(SKY_NEAR, SKY_FAR, depth);
     pos[i * 3 + 2] = THREE.MathUtils.lerp(-150, 70, Math.random());
-    const m = Math.pow(Math.random(), 3.2);                          // magnitude: most faint, a few bright
+    const m = Math.pow(Math.random(), 3.2);
     const c = Math.random() < 0.3 ? base.clone().lerp(hues[Math.floor(Math.random() * hues.length)], 0.45) : base.clone();
     tint.set([c.r, c.g, c.b], i * 3);
     info.set([
-      0.8 + m * 3.6 + (Math.random() < 0.01 ? 1.6 : 0),               // size in pixels
-      0.18 + 0.82 * Math.min(1, m * 1.4 + Math.random() * 0.25),      // brightness
-      THREE.MathUtils.lerp(1.1, 0.25, depth),                         // drift speed
-      Math.random() * 6.283,                                          // twinkle phase
+      0.8 + m * 3.6 + (Math.random() < 0.01 ? 1.6 : 0),
+      0.18 + 0.82 * Math.min(1, m * 1.4 + Math.random() * 0.25),
+      THREE.MathUtils.lerp(1.1, 0.25, depth),
+      Math.random() * 6.283,
     ], i * 4);
   }
   const g = new THREE.BufferGeometry();
@@ -56,14 +56,15 @@ function buildSky() {
   scene.add(stars);
 }
 
+// A comet's tail: a soft rounded-off end tucked under the head, tapering across from the head to the tail.
 function makeCometTexture() {
   const t = canvasTexture(256, 32);
   const { ctx } = t;
   const along = ctx.createLinearGradient(0, 0, 256, 0);
   along.addColorStop(0, 'rgba(255,255,255,0)'); along.addColorStop(0.75, 'rgba(255,255,255,0.35)'); along.addColorStop(0.93, 'rgba(255,255,255,1)');
-  along.addColorStop(1, 'rgba(255,255,255,0)');   // soft rounded-off end tucked under the head, not a square cut
+  along.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = along; ctx.fillRect(0, 0, 256, 32);
-  ctx.globalCompositeOperation = 'destination-in';   // taper across: thin at the tail, full at the head
+  ctx.globalCompositeOperation = 'destination-in';
   const across = ctx.createLinearGradient(0, 0, 0, 32);
   across.addColorStop(0, 'rgba(255,255,255,0)'); across.addColorStop(0.5, 'rgba(255,255,255,1)'); across.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = across; ctx.fillRect(0, 0, 256, 32);
@@ -71,6 +72,8 @@ function makeCometTexture() {
   return t.texture;
 }
 
+// A comet, from beyond one side of the view across to the other, so it shows either side of the Court; its head
+// is drawn after its tail, both before the floor.
 function spawnComet() {
   let comet = comets.find(c => !c.group.visible);
   if (!comet) {
@@ -82,13 +85,12 @@ function spawnComet() {
       map: comets.texture ??= makeCometTexture(), color: colour, transparent: true, depthWrite: false, blending, fog: false }));
     tail.rotation.x = -Math.PI / 2;
     const head = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot, color: colour, transparent: true, depthWrite: false, blending, fog: false }));
-    tail.renderOrder = -3; head.renderOrder = -2.5;   // head after its tail, still before the floor (-2)
+    tail.renderOrder = -3; head.renderOrder = -2.5;
     group.add(tail, head);
     scene.add(group);
     comet = { group, tail, head };
     comets.push(comet);
   }
-  // from beyond one side of the view across to the other, so it shows either side of the Court
   const from = Math.random() < 0.5 ? -1 : 1, y = THREE.MathUtils.lerp(-32, -50, Math.random());
   const angle = (from < 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.9, speed = 7 + Math.random() * 6;
   Object.assign(comet, { age: 0, life: 150 / speed, speed, angle,
