@@ -29,6 +29,8 @@ Return the Ball, make long Rallies, and have more Points than your opponent when
 
 Play one player against the CPU, two players on one keyboard, or the **Playground**: practice with no score, where the Court's ends are Walls and each side can be a player, the CPU or empty.
 
+The **CPU opponent** has five **CPU levels**, picked with D on the title screen and shown at the top during a Match: Rookie, Club, Pro and Champion react faster, read the Ball better, get back to the middle sooner and play their Shots more often at each step up. **Adaptive** steps up each time you make it Miss (further when you Ace it) and eases off each time it makes you Miss, telling you when it changes level; it learns which Shots and which side of you make you Miss, and keeps what it has learnt from one visit to the next. Besides plain Returns and Smashes the CPU plays **Placed shots** (English aimed away from you) and **Ricochets** (a side touch with the Paddle's end, sending the Ball steep and fast between the Walls).
+
 ## Controls
 
 | Key | |
@@ -38,8 +40,9 @@ Play one player against the CPU, two players on one keyboard, or the **Playgroun
 | W S + Space | Cyan Paddle (2 players) |
 | ↑ ↓ + Enter | Orange Paddle (2 players) |
 | 0 | Mouse for player 1, player 2 or off: aim, hold the button and flick to Twist |
+| D | CPU level: Rookie, Club, Pro, Champion or Adaptive |
 | 1 / 2 / 3 | One player · two players · Playground |
-| In the Playground | 1 / 2 switch a side · R serve again · − + Rally speed · H hitboxes · X back to the title |
+| In the Playground | 1 / 2 switch a side · D CPU level · R serve again · − + Rally speed · H hitboxes · X back to the title |
 | Esc / P | Pause and resume; from the pause screen, T goes back to the title and Q back to Game Vibes |
 | M · G · L | Sound · glow · Ball trail, on or off |
 
