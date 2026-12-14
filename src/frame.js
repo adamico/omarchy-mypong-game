@@ -1,20 +1,10 @@
 'use strict';
 
 // omarchy-games-vibes-launch opens the game as index.html#palette=<the current theme as JSON>, and
-// `omarchy agent look page --theme` does the same for another theme. #seed=1 replays the same round.
+// `omarchy agent look page --theme` does the same for another theme; the game ignores it (ADR-0009).
+// #seed=1 replays the same round.
 function launchParam(name) {
   return new URLSearchParams(location.hash.slice(1)).get(name);
-}
-
-function themed(fallback) {
-  let current = {};
-  try { current = JSON.parse(launchParam('palette') ?? '{}'); } catch {}
-  const palette = { ...fallback };
-  for (const key of Object.keys(fallback)) {
-    const value = current[key];
-    if (key === 'mode' ? value === 'light' || value === 'dark' : /^#[0-9a-f]{6}$/i.test(value ?? '')) palette[key] = value;
-  }
-  return palette;
 }
 
 for (const [key, value] of Object.entries(PALETTE)) document.documentElement.style.setProperty(`--${key}`, value);
