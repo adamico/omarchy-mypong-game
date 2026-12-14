@@ -46,7 +46,7 @@
 
 <div id="title" class="screen show"><div>
   <h1>MYPONG</h1>
-  <p>Return the Ball, make long Rallies, have more Points when the 9 Serves run out.</p>
+  <p>Return the Ball, make long Rallies, have more Points when the <span class="rule-serves">9</span> Serves run out.</p>
   <p><span class="key">W</span> <span class="key">S</span> / <span class="key">↑</span> <span class="key">↓</span> move · hold <span class="key">Space</span> + a direction to Twist, release to Smash or Block</p>
   <p><span class="key">1</span> one player · <span class="key">2</span> two players · <span class="key">3</span> playground</p>
   <p><span class="key">0</span> <span id="mouse-mode">mouse: off</span></p>
@@ -87,7 +87,7 @@
     <tr><td class="key">M</td><td>Sound on or off</td></tr>
     <tr><td class="key">G · L</td><td>Glow · Ball trail, on or off</td></tr>
   </table>
-  <p class="dim">Miss: winner earns 10 per own Return, loser 5 · Ace: +50 and Serve again</p>
+  <p class="dim">Miss: winner earns <span class="rule-return">10</span> per own Return, loser <span class="rule-half">5</span> · Ace: +<span class="rule-ace">50</span> and Serve again</p>
   <p class="dim">Press any key to close</p>
 </div></div>
 
@@ -95,6 +95,7 @@
      beside it but not import a module. They share one global scope, so a file may use what an
      earlier one declares, and at load time only that. -->
 <script src="src/settings.js"></script>
+<script src="src/match.js"></script>
 <script src="src/frame.js"></script>
 <script src="src/game.js"></script>
 <script src="src/build.js"></script>

@@ -62,6 +62,10 @@ _Avoid_: Balls left, lives, credits
 The Ball being put into play from the centre of the Court, towards the player who suffered the last Miss.
 _Avoid_: Kick-off, launch, drop
 
+**Extra Serve**:
+A Serve played once no Serves are left while both players' Points are level. Further extra Serves follow until a Miss or an Ace leaves one player ahead, which ends the Match.
+_Avoid_: Sudden death, tiebreak, overtime
+
 **Rally**:
 The run of Returns from a Serve until the Ball leaves the Court, or in the Playground meets an end Wall; the Ball gets faster with every Smash, and only then, by more the further the Paddle was wound up.
 _Avoid_: Volley, exchange

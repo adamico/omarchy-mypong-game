@@ -67,7 +67,7 @@ const TWIST_SLOPE = [0, 0.12, 0.25, 0.36], TWIST_STEP_T = 0.08, SWING_STEP_T = 0
 const swingRate = p => Math.max(1, p.wound) / SWING_STEP_T;   // steps a second
 const SMASH_HITSTOP = 0.03,   // a Smash only catches for a blink: longer reads as the Ball stopping dead
   MISHIT_FACTOR = 0.5;
-const POINTS_PER_RETURN = 10, ACE_BONUS = 50, MATCH_SERVES = 9, SERVE_PAUSE = 1, OUT_PAUSE = 0.8;
+const SERVE_PAUSE = 1, OUT_PAUSE = 0.8;
 const PLAYGROUND_SERVE_PAUSE = 0.35;
 // The Match's opening: the Serve dots fill their sockets one by one, then each Paddle appears as a ball
 // and stretches out into its full length, and last the Ball pops in at the serve spot.
@@ -89,7 +89,8 @@ let ctrl = ['player', 'cpu'];
 const PLAYGROUND = () => players === 3;
 const CTRL_NEXT = { player: 'cpu', cpu: 'off', off: 'player' };
 // smashes: the Rally's speed-up so far, in SMASH_STEPs (fractional: each Smash adds its SMASH_GAIN)
-let paddles, ball, pts = [0, 0], returns = [0, 0], rallyLen = 0, rallySpeed = SERVE_DX, smashes = 0, servesLeft = MATCH_SERVES, serveTo = -1;
+// match: the Match being played (match.js), null in the Playground. serveTo: the side the next Serve goes towards
+let paddles, ball, match = null, returns = [0, 0], rallyLen = 0, rallySpeed = SERVE_DX, smashes = 0, serveTo = -1;
 // The Backdrop (ADR-0006): a faint pattern on the Court, one of four picked at random at each Serve,
 // 8 frames each, still during a Serve and stepping faster with each Smash. Made in C64 pixels by the same
 // functions as tools/backdrop.py: a block repeating every 32x32 pixels, multicolour pixels 2 wide.

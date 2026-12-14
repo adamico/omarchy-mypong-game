@@ -2,8 +2,8 @@
 
 // ---------- a Match ----------
 function reset() {
-  pts = [0, 0];
-  servesLeft = MATCH_SERVES; backdropStage = -1;
+  match = PLAYGROUND() ? null : newMatch();
+  backdropStage = -1;
   rallySpeed = SERVE_DX; smashes = 0;
   serveTo = -1;   // the first Serve always goes to cyan
   for (const p of paddles) Object.assign(p, { z: 0, vz: 0, dir: 0, fire: false, prevFire: true, twist: 'upright', step: 0, wound: 0, t: 0, timer: 0, pending: false, squash: 0, give: 0, stagFlash: 0, cpu: { plan: 'roll', react: 0 } });
@@ -187,12 +187,12 @@ function update(dt) {
   } else if (phase === 'out') {
     phaseT -= dt;
     if (phaseT <= 0) {
-      if (servesLeft <= 0 && pts[0] !== pts[1]) return finish();
-      if (servesLeft <= 0) notice('EXTRA SERVE');
+      if (match.over) return finish();
+      if (match.extraServe) notice('EXTRA SERVE');
       newServe();
     }
   }
-  score = players === 1 ? pts[0] : 0;
+  score = players === 1 ? match.points[0] : 0;
 }
 
 // the opening's sounds and sparks, as each piece arrives
@@ -433,8 +433,8 @@ function miss(s) {
   const loser = s < 0 ? 0 : 1, winner = 1 - loser;
   const youLost = players === 1 && loser === 0;
   phase = 'out'; phaseT = OUT_PAUSE;
-  if (rallyLen === 0) {
-    pts[winner] += ACE_BONUS;
+  const { ace, earned } = match.ballLeft(loser, returns);
+  if (ace) {
     pointsBoards[winner].pop = 1;
     if (youLost) {
       // Aced by the CPU: a slow, falling minor line with a low sawtooth growl under it.
@@ -444,27 +444,30 @@ function miss(s) {
       [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => sound(f, 0.12, 'square', f, 0.08), i * 70));
     }
   } else {
-    const won = POINTS_PER_RETURN * returns[winner], lost = POINTS_PER_RETURN / 2 * returns[loser];
-    pts[winner] += won; pts[loser] += lost;
-    if (won) pointsBoards[winner].pop = 1;
-    if (lost) pointsBoards[loser].pop = 0.6;
-    servesLeft = Math.max(0, servesLeft - 1);
+    if (earned[winner]) pointsBoards[winner].pop = 1;
+    if (earned[loser]) pointsBoards[loser].pop = 0.6;
     noise(0.25, 0.2, 1200);
     const notes = youLost ? [440, 370, 311, 262] : [392, 494, 587, 784];
     notes.forEach((f, i) => setTimeout(() => sound(f, 0.1, 'square', f, 0.08), 120 + i * 80));
   }
-  serveTo = s;
+  serveTo = match.serveTo === 0 ? -1 : 1;
   shake = Math.max(shake, 0.7);
   burst(s * (HALF_W + 0.4), ball.z, 50, paddles[winner].colour, 10);
   ball.smash = false;
 }
 
 function finish() {
-  const lw = pts[0] > pts[1];
+  const lw = match.winner === 0, pts = match.points;
   const name = players === 1 ? (lw ? 'YOU WIN' : 'CPU WINS') : (lw ? 'CYAN WINS' : 'ORANGE WINS');
   [523, 659, 784, 1047, 784, 1047].forEach((f, i) => setTimeout(() => { sound(f, 0.18, 'square', f, 0.08); sound(f / 2, 0.18, 'triangle', f / 2, 0.06); }, i * 130));
   score = players === 1 ? pts[0] : 0;
   endRound(players === 1 ? lw : true, { title: name, detail: `Points ${pts[0]} – ${pts[1]}${players === 1 ? '' : ' · best counts in 1 player'}` });
+}
+
+// The title and help screens quote the Match's numbers: fill them from match.js, so they can't drift.
+for (const [cls, value] of [['rule-serves', MATCH_SERVES], ['rule-return', POINTS_PER_RETURN],
+  ['rule-half', POINTS_PER_RETURN / 2], ['rule-ace', ACE_BONUS]]) {
+  for (const el of document.getElementsByClassName(cls)) el.textContent = value;
 }
 
 function screenInput(code) {

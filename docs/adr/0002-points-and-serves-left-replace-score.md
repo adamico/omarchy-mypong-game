@@ -6,5 +6,6 @@ We rejected keeping the Score and the win at 11 with Points as the winner, becau
 
 ## Consequences
 
-- The Score, `WIN_SCORE` and the Score digits 0-19 go; the large digits show Points (4 digits, at most 9999), and the Score pop and border flash follow Points.
+- The Score, `WIN_SCORE` and the Score digits 0-19 go; the large digits show Points, and the Score pop and border flash follow Points.
+- Points have no upper limit. The C64 game's four digits capped them at 9999; this game draws them as text, and a Match of very long Rallies can pass 10,000.
 - A player who keeps letting Serves go past can stall a Match forever, but each Ace pays the opponent: stalling only loses.

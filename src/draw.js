@@ -157,6 +157,7 @@ function draw(dt, alpha = 1) {
   const onTitle = state === 'title' || (state === 'help' && _helpFrom === 'title');
   paddles.forEach((p, i) => { p.group.visible = !onTitle && ctrl[i] !== 'off'; });
   // Points and Rally length on the Court
+  const pts = match ? match.points : [0, 0];
   for (let i = 0; i < 2; i++) {
     const board = pointsBoards[i];
     board.mesh.visible = !onTitle && !PLAYGROUND();
@@ -178,7 +179,7 @@ function draw(dt, alpha = 1) {
     dot.visible = !onTitle && !PLAYGROUND();
     const since = introT - (INTRO_DOT_AT + i * INTRO_DOT_GAP);   // into this dot's filling, in the opening
     const filling = introT < INTRO_T;
-    const on = i < servesLeft && (!filling || since >= 0);
+    const on = i < (match ? match.servesLeft : 0) && (!filling || since >= 0);
     if (filling && !onTitle) dot.scale.setScalar(since < 0 ? 0.35 : 0.35 + 0.65 * easeOutBack(since / INTRO_DOT_POP));
     else dot.scale.setScalar(THREE.MathUtils.damp(dot.scale.x, on ? 1 : 0.35, 8, dt));
     dot.material.emissiveIntensity = on ? 0.5 + (filling && since >= 0 ? 2 * Math.max(0, 1 - since / 0.3) : 0) : 0;
