@@ -1,0 +1,1792 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mypong</title>
+<meta name="description" content="Pong with Twists, Smashes and Mishits, from the C64">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--background); color: var(--foreground); font-family: ui-monospace, "JetBrainsMono Nerd Font", monospace; }
+  canvas { display: block; }
+  #hud { position: fixed; inset: 16px 20px auto 20px; display: flex; justify-content: space-between; align-items: baseline; font-size: 20px; pointer-events: none; }
+  #hiscore { font-size: 60px; font-weight: bold; letter-spacing: 3px; line-height: 1; }
+  .screen { position: fixed; inset: 0; display: none; place-items: center; text-align: center; pointer-events: none; background: color-mix(in srgb, var(--background) 45%, transparent); }
+  .screen.show { display: grid; }
+  .screen > div { padding: 28px 44px; border-radius: 14px; background: color-mix(in srgb, var(--background) 88%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent); }
+  .screen button, .screen [data-click] { pointer-events: auto; }
+  .screen h1 { margin: 0 0 16px; font-size: 64px; letter-spacing: 4px; color: var(--accent); }
+  .screen p { margin: 8px 0; font-size: 18px; }
+  .key { color: var(--accent); }
+  .dim { color: color-mix(in srgb, var(--foreground) 55%, var(--background)); }
+  #speed { position: fixed; right: 20px; top: 12px; text-align: right; pointer-events: none; display: none; }
+  #speed.show { display: block; }
+  #speed-value { font-size: 26px; font-weight: bold; letter-spacing: 2px; }
+  #speed-delta { position: absolute; right: 100%; margin-right: 12px; white-space: nowrap; font-size: 22px; font-weight: bold; opacity: 0; }
+  #speed-delta.go { animation: delta 1.4s ease-out; }
+  @keyframes delta { 0% { opacity: 0; transform: translateY(6px) scale(1.4); } 10% { opacity: 1; transform: none; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
+  #speed-detail { font-size: 14px; color: color-mix(in srgb, var(--foreground) 60%, var(--background)); }
+  #pg { position: fixed; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 15px; pointer-events: none; color: color-mix(in srgb, var(--foreground) 60%, var(--background)); }
+  #notice { position: fixed; left: 0; right: 0; top: 24%; text-align: center; font-size: 44px; font-weight: bold; letter-spacing: 6px; color: var(--accent); pointer-events: none; opacity: 0; text-shadow: 0 0 18px var(--background); }
+  #notice.go { animation: notice 1.1s ease-out; }
+  @keyframes notice { 0% { opacity: 0; transform: scale(1.6); } 12% { opacity: 1; transform: scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-20px); } }
+  .tag { position: fixed; left: 0; top: 0; font-size: 26px; font-weight: bold; letter-spacing: 4px; pointer-events: none; opacity: 0; text-shadow: 0 0 12px var(--background); white-space: nowrap; }
+  #help table { margin: 12px auto; border-spacing: 20px 6px; font-size: 18px; text-align: left; }
+</style>
+<!-- three.js 0.180 and its bloom passes, as one global THREE. Game Vibes keeps
+     three.min.js beside the games, since a page opened from a file can load a
+     script next to it but not a module. -->
+<script src="../three.min.js"></script>
+</head>
+<body>
+<div id="hud"><span id="mode" class="dim"></span><span id="score" hidden>0</span><span id="hiscore" class="dim">HIGHSCORE <span id="best">—</span></span></div>
+<div id="notice"></div>
+<div id="tag0" class="tag"></div><div id="tag1" class="tag"></div>
+<div id="pg"></div>
+<div id="speed"><span id="speed-value"></span><span id="speed-delta"></span><div id="speed-detail"></div></div>
+
+<div id="title" class="screen show"><div>
+  <h1>MYPONG</h1>
+  <p>Return the Ball, make long Rallies, have more Points when the 9 Serves run out.</p>
+  <p><span class="key">W</span> <span class="key">S</span> / <span class="key">↑</span> <span class="key">↓</span> move · hold <span class="key">Space</span> + a direction to Twist, release to Smash or Block</p>
+  <p><span class="key">1</span> one player · <span class="key">2</span> two players · <span class="key">3</span> playground</p>
+  <p><span class="key">0</span> <span id="mouse-mode">mouse: off</span></p>
+  <p class="dim">? for all controls</p>
+</div></div>
+
+<div id="paused" class="screen"><div>
+  <h1>PAUSED</h1>
+  <p>Press <span class="key">Esc</span> to resume</p>
+  <p>Press <span class="key">T</span> to go back to the title screen</p>
+  <p class="leave">Press <span class="key">Q</span> to go back to Game Vibes</p>
+</div></div>
+
+<div id="over" class="screen"><div>
+  <h1 id="over-title">GAME OVER</h1>
+  <p id="over-detail"></p>
+  <p id="over-best" class="key"></p>
+  <p>Press <span class="key">Space</span> to play again · <span class="key">1</span> / <span class="key">2</span> players · <span class="key">3</span> playground</p>
+</div></div>
+
+<div id="help" class="screen"><div>
+  <h1>CONTROLS</h1>
+  <table>
+    <tr><td class="key">W S / ↑ ↓</td><td>Move your Paddle (1 player)</td></tr>
+    <tr><td class="key">Space / Shift</td><td>Fire: hold with up or down to Twist</td></tr>
+    <tr><td class="key">W S + Space</td><td>Cyan Paddle (2 players)</td></tr>
+    <tr><td class="key">↑ ↓ + Enter</td><td>Orange Paddle (2 players)</td></tr>
+    <tr><td class="key">0</td><td>Mouse for P1, P2 or off: aim the Paddle, hold the button and flick to Twist</td></tr>
+    <tr><td class="key">Release</td><td>Swing: glowing half Smashes, other half Mishits</td></tr>
+    <tr><td class="key">Smash</td><td>The Rally gets faster for good; after 3, a Smash Staggers all but a Smash or Mishit</td></tr>
+    <tr><td class="key">1 / 2</td><td>Start a 1 or 2 player Match (Space plays again on the end screen)</td></tr>
+    <tr><td class="key">3</td><td>Playground: no score, the Court's ends are Walls</td></tr>
+    <tr><td class="key">1 / 2 in it</td><td>Cyan / orange side: player, CPU or empty</td></tr>
+    <tr><td class="key">R · − + · X</td><td>Serve again · Rally speed · back to the title</td></tr>
+    <tr><td class="key">H</td><td>Playground: show the hitboxes</td></tr>
+    <tr><td class="key">Esc / P</td><td>Pause, resume, back to all games</td></tr>
+    <tr><td class="key">T (paused)</td><td>Abandon the Match, back to the title screen</td></tr>
+    <tr><td class="key">M</td><td>Sound on or off</td></tr>
+    <tr><td class="key">G · L</td><td>Glow · Ball trail, on or off</td></tr>
+  </table>
+  <p class="dim">Miss: winner earns 10 per own Return, loser 5 · Ace: +50 and Serve again</p>
+  <p class="dim">Press any key to close</p>
+</div></div>
+
+<script type="module">
+
+// =============================================================================
+// SETTINGS — change these.
+// NAME namespaces saved data. PALETTE is the desktop's theme, which Game Vibes hands the game
+// as it opens; the colours written here only stand in without one, so leave them and take
+// every colour in the game from PALETTE.
+// =============================================================================
+const NAME = 'mypong';
+const PALETTE = themed({
+  mode: 'dark',
+  background: '#1a1b26', foreground: '#a9b1d6', accent: '#7aa2f7', muted: '#414868',
+  red: '#f7768e', green: '#9ece6a', yellow: '#e0af68', blue: '#7aa2f7', magenta: '#ad8ee6', cyan: '#449dab', orange: '#eb927b',
+});
+const BEST_IS = 'higher';                 // 'lower' for times and move counts: then only a won round can set it
+const formatScore = value => Math.floor(value).toLocaleString();
+const KEY_REPEAT = false;                 // true: a held move key repeats, for cursors on boards and cards
+
+// =============================================================================
+// THE FRAME, PART ONE: what the game builds on. Keep it; change only ACTIONS, the camera,
+// the lights and the fog. The game may use: renderer, scene, camera, sun, fitCamera, saved,
+// FIXED_SEED, random, isHeld, wasPressed, pointer, wasClicked, pick, pickPlane, sound, noise,
+// score, best, state, shake, $. Names starting with _ are the frame's alone.
+// =============================================================================
+
+// omarchy-games-vibes-launch opens the game as index.html#palette=<the current theme as JSON>, and
+// `omarchy agent look page --theme` does the same for another theme. #seed=1 replays the same round.
+function launchParam(name) {
+  return new URLSearchParams(location.hash.slice(1)).get(name);
+}
+
+function themed(fallback) {
+  let current = {};
+  try { current = JSON.parse(launchParam('palette') ?? '{}'); } catch {}
+  const palette = { ...fallback };
+  for (const key of Object.keys(fallback)) {
+    const value = current[key];
+    if (key === 'mode' ? value === 'light' || value === 'dark' : /^#[0-9a-f]{6}$/i.test(value ?? '')) palette[key] = value;
+  }
+  return palette;
+}
+
+// A monochrome theme (all its "colours" grey, like Vantablack) would leave the Paddles, the Backdrop and the
+// Smash cue black and white. Then the hues come from the C64's own palette (Colodore, as in the original's
+// art/c64-colodore.gpl), a few lifted so they read on a dark Court; background and foreground stay the theme's.
+const C64_HUES = { red: '#c46c71', green: '#56ac4d', yellow: '#edf171', blue: '#706deb', magenta: '#a24eab', cyan: '#75cec8', orange: '#d0783c', accent: '#706deb' };
+{
+  const HUES = ['red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'orange'];
+  const saturation = hex => {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+    return max === min ? 0 : (max - min) / (1 - Math.abs(2 * l - 1));
+  };
+  if (Math.max(...HUES.map(key => saturation(PALETTE[key]))) < 0.2) {
+    for (const [key, value] of Object.entries(C64_HUES)) {
+      // in a light theme the C64 hues need darkening to read on a pale Court
+      PALETTE[key] = PALETTE.mode === 'light' ? '#' + new THREE.Color(value).lerp(new THREE.Color('#000000'), 0.25).getHexString() : value;
+    }
+  }
+}
+for (const [key, value] of Object.entries(PALETTE)) document.documentElement.style.setProperty(`--${key}`, value);
+
+// Saved data. Storage can fail or hold junk; the game must still run.
+const saved = {
+  get(key, fallback) { try { const v = JSON.parse(localStorage.getItem(`omarchy-game:${NAME}:${key}`)); return v ?? fallback; } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem(`omarchy-game:${NAME}:${key}`, JSON.stringify(value)); } catch {} },
+  remove(key) { try { localStorage.removeItem(`omarchy-game:${NAME}:${key}`); } catch {} },
+};
+
+// Seeded randomness, so #seed=1 plays the same round on every run.
+const FIXED_SEED = launchParam('seed') !== null;
+let _seed = Number(launchParam('seed') ?? Date.now()) >>> 0;
+function random() {
+  _seed = (_seed + 0x6d2b79f5) >>> 0;
+  let t = Math.imul(_seed ^ (_seed >>> 15), _seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+// Without WebGL nothing can draw, so say so in the window rather than show a title screen that never starts.
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+} catch (error) {
+  for (const screen of document.querySelectorAll('.screen, #hud')) screen.remove();
+  document.body.insertAdjacentHTML('beforeend', '<div class="screen show"><div><h1>NO 3D</h1><p>This game needs WebGL, and the browser could not start it on this computer.</p><p class="dim"></p></div></div>');
+  document.querySelector('.screen .dim').textContent = error.message;
+  throw error;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(PALETTE.background);
+scene.fog = new THREE.Fog(PALETTE.background, 80, 160);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+
+// Lit this way, a MeshStandardMaterial shows close to its PALETTE colour in dark and light themes alike.
+const _light = PALETTE.mode === 'light';
+scene.add(new THREE.HemisphereLight('#ffffff', PALETTE.background, _light ? 0.7 : 0.9));
+const sun = new THREE.DirectionalLight('#ffffff', _light ? 1.2 : 1.5);
+sun.position.set(6, 15, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 50 });
+scene.add(sun);
+
+// Aim the camera down at a width × depth area around target, tilted from the horizontal, and back it
+// off until all four corners of the area are inside the window with a margin. Call it from resized().
+function fitCamera(width, depth, { tilt = 0.9, target = [0, 0, 0], margin = 0.9 } = {}) {
+  const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => new THREE.Vector3(target[0] + x * width / 2, target[1], target[2] + z * depth / 2));
+  const place = distance => {
+    camera.position.set(target[0], target[1] + distance * Math.sin(tilt), target[2] + distance * Math.cos(tilt));
+    camera.lookAt(...target);
+    camera.updateMatrixWorld();
+  };
+  const fits = () => corners.every(corner => {
+    if (corner.clone().applyMatrix4(camera.matrixWorldInverse).z >= 0) return false;   // behind the camera
+    const p = corner.clone().project(camera);
+    return Math.abs(p.x) <= margin && Math.abs(p.y) <= margin;
+  });
+  let near = 0.5, far = 1000;
+  for (let i = 0; i < 40; i++) {
+    const distance = (near + far) / 2;
+    place(distance);
+    if (fits()) far = distance; else near = distance;
+  }
+  place(far);
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  if (typeof resized === 'function') resized();
+});
+
+// Keys. isHeld() is what is down now. wasPressed() is what went down since it was last asked: once per
+// frame for the screens, and once per simulation step inside update(), so a press is never lost or doubled.
+const ACTIONS = {
+  left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
+  action: ['Space', 'Enter'], fire1: ['Space', 'ShiftLeft', 'KeyF'], fire2: ['Enter', 'ShiftRight', 'NumpadEnter', 'Numpad0'],
+  w: ['KeyW'], s: ['KeyS'], aup: ['ArrowUp'], adown: ['ArrowDown'], one: ['Digit1', 'Numpad1'], two: ['Digit2', 'Numpad2'], three: ['Digit3', 'Numpad3'],
+  reserve: ['KeyR'], slower: ['Minus', 'NumpadSubtract'], faster: ['Equal', 'NumpadAdd'], exit: ['KeyX', 'Backspace'], hitbox: ['KeyH'], glow: ['KeyG'], trail: ['KeyL'], title: ['KeyT'], pause: ['Escape', 'KeyP'], leave: ['KeyQ'], mute: ['KeyM'], help: ['Slash'], mouse: ['Digit0', 'KeyO'],
+};
+const _held = new Set(), _pressed = new Set(), _stepPressed = new Set();
+let _inStep = false;
+const isHeld = action => ACTIONS[action].some(code => _held.has(code));
+const wasPressed = action => ACTIONS[action].some(code => (_inStep ? _stepPressed : _pressed).has(code));
+addEventListener('keydown', event => {
+  if (Object.values(ACTIONS).flat().includes(event.code)) event.preventDefault();
+  const moving = ['left', 'right', 'up', 'down'].some(action => ACTIONS[action].includes(event.code));
+  if (!event.repeat || (KEY_REPEAT && moving)) { _pressed.add(event.code); _stepPressed.add(event.code); }
+  _held.add(event.code);
+  _unlockSound();
+});
+addEventListener('keyup', event => _held.delete(event.code));
+addEventListener('blur', () => _held.clear());
+
+// The mouse, for games that want it. pointer.x/y run -1..1 across the window; wasClicked(button) works
+// like wasPressed (0 left, 1 middle, 2 right); pick(objects) is the nearest hit under the pointer, or null.
+const pointer = new THREE.Vector2(), _clicks = new Set(), _stepClicks = new Set(), _raycaster = new THREE.Raycaster();
+const wasClicked = (button = 0) => (_inStep ? _stepClicks : _clicks).has(button);
+renderer.domElement.addEventListener('pointermove', event => pointer.set(event.clientX / innerWidth * 2 - 1, -(event.clientY / innerHeight) * 2 + 1));
+renderer.domElement.addEventListener('pointerdown', event => { _clicks.add(event.button); _stepClicks.add(event.button); _unlockSound(); });
+renderer.domElement.addEventListener('contextmenu', event => event.preventDefault());
+document.addEventListener('mousedown', event => { if (event.target.closest('button')) event.preventDefault(); });  // a clicked button must not keep focus for Space
+function pick(objects) {
+  _raycaster.setFromCamera(pointer, camera);
+  return _raycaster.intersectObjects(objects, true)[0] ?? null;
+}
+function pickPlane(y = 0) {
+  _raycaster.setFromCamera(pointer, camera);
+  return _raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), new THREE.Vector3());
+}
+
+// Sound, synthesized so the game stays one file. Browsers allow it only after a key press or click.
+let _audio = null, _muted = saved.get('muted', false);
+function _unlockSound() {
+  try { _audio ??= new AudioContext(); _audio.resume(); } catch {}
+}
+function sound(freq = 440, seconds = 0.1, type = 'square', slideTo = freq, volume = 0.15) {
+  if (_muted || _audio?.state !== 'running') return;
+  const t = _audio.currentTime, osc = _audio.createOscillator(), gain = _audio.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t + seconds);
+  gain.gain.setValueAtTime(volume, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  osc.connect(gain).connect(_audio.destination);
+  osc.start(t);
+  osc.stop(t + seconds);
+}
+// Noise for knocks, thuds, explosions and mechanical clicks: lower `tone` sounds duller.
+function noise(seconds = 0.15, volume = 0.2, tone = 2000) {
+  if (_muted || _audio?.state !== 'running') return;
+  const t = _audio.currentTime, buffer = _audio.createBuffer(1, Math.ceil(_audio.sampleRate * seconds), _audio.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const source = _audio.createBufferSource(), filter = _audio.createBiquadFilter(), gain = _audio.createGain();
+  source.buffer = buffer;
+  filter.type = 'lowpass';
+  filter.frequency.value = tone;
+  gain.gain.setValueAtTime(volume, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  source.connect(filter).connect(gain).connect(_audio.destination);
+  source.start(t);
+}
+
+const $ = id => document.getElementById(id);
+let state = 'title', score = 0, best = saved.get('best', null), shake = 0;
+let _helpFrom = 'title';
+
+// =============================================================================
+// THE GAME — replace this whole section with your game, keeping its shape:
+//   build()            once, at load: meshes, materials, lights, anything reused
+//   reset()            before every round: put everything back to the start
+//   update(dt)         every fixed step while playing: input, movement, rules
+//   draw(dt, alpha)    optional, every frame in every state: animation and effects that change no rules
+//   resized()          optional, at load and when the window changes: fit the camera
+//   screenInput(code)  optional, keys on the title and end screens; return true to keep a key from starting
+//   score              what the HUD shows; set it as the game goes
+//   random()           use instead of Math.random(), so #seed=1 plays the same round every time
+//   endRound(won, { title, detail })   call when the round is lost (false) or won (true)
+// =============================================================================
+// mypong, from the C64 original (~/Work/mypong). The Court is measured in tenths of C64 pixels
+// (1 unit = 10 px), and every speed is the PAL value in px/frame × 50 / 10, so it plays at the same pace.
+// depth: the Court's floor is sunk below where the Ball and Paddles fly (y 0.45), the Walls rise above it,
+// and the page outside sits lower still, so shadows fall visibly below and the Court reads as a deep box
+const WALL_TOP = 1.0, PAGE_Y = -1.7, FLOOR_Y = (WALL_TOP + PAGE_Y) / 2;   // the floor sits halfway up the Walls
+const VIEW_HALF_H = 8.4;   // the camera frames a Court this deep, whatever the Court's own size
+const WALL_RUN = 0.8;   // how far the Walls reach past the Court's open ends: their ends sit just past the goal lines
+const HALF_W = 16, HALF_H = 9.6, R = 0.4, PH = 2.1, PW = 0.8;   // Court half-size, Ball radius, Paddle half-height, width
+const PADDLE_X = 14, FACE = PADDLE_X - PW / 2;                     // Paddle centre and its face, from the Net
+const PADDLE_SPEED = 15, PADDLE_ACCEL = 190;
+// ADR-0005: only a Smash speeds the Rally up, by a fixed step; past STAGGER_DX (the 3rd Smash) a Smashed
+// Ball Staggers any Paddle that meets it with anything but a Smash or a Mishit.
+const SERVE_DX = 7.5, SMASH_STEP = 3.75, STAGGER_DX = 18.75, MAX_DX = 120;
+// A Smash's speed-up, in SMASH_STEPs, by how far the Paddle was wound when fire was let go (Twist level 1-3):
+// a quick flick barely speeds the Rally up, a full wind-up most. Stagger speed is 3 steps: two full Smashes.
+const SMASH_GAIN = [0, 0.5, 1, 1.5];
+// The Swing overshoots: released, the Paddle swings through upright and past it (OVERSHOOT, by wind-up level) the
+// other way, then settles back. The whole forward swing (overshoot too) Smashes and Mishits; the settle is a
+// plain Return. The Ball leaves square to the face at its angle then: angled one way early, flat at upright,
+// angled the other way in the overshoot, so an early release still Smashes.
+// how far past upright each wind-up swings, in steps: it grows faster than the wind-up, so a full Twist
+// overshoots well beyond its mirror angle while a flick barely passes upright (ratios 0.6, 1, 1.5)
+const OVERSHOOT = [0, 0.6, 2.0, 4.5];
+const RETURN_MAX_ANGLE = Math.PI / 3;   // no Return leaves steeper than 60° from straight across
+// the face's slope at a continuous Twist amount (0-3 steps), between TWIST_SLOPE's steps
+// (past 3 steps, only in a big overshoot, it carries on at the last steps' rate)
+function slopeAt(amount) {
+  const a = THREE.MathUtils.clamp(amount, 0, 5);
+  if (a > 3) return TWIST_SLOPE[3] + (a - 3) * (TWIST_SLOPE[3] - TWIST_SLOPE[2]);
+  const i = Math.min(2, Math.floor(a));
+  return THREE.MathUtils.lerp(TWIST_SLOPE[i], TWIST_SLOPE[i + 1], a - i);
+}
+// a Paddle's signed Twist now, in steps: positive turned towards its face, negative in the overshoot
+const twistNow = p => p.twist === 'twist' ? p.step : p.twist === 'swing' || p.twist === 'settle' ? p.t : 0;
+// a Paddle's turn on the Court now (radians about the vertical, as its model is turned): the collisions, the
+// face test and the hitboxes all use this, so they match the Paddle as drawn
+const rotSim = p => { const a = twistNow(p); return (p.side < 0 ? -p.face : p.face) * Math.sign(a) * Math.atan(slopeAt(Math.abs(a))) * 1.6; };
+// a Court point in a Paddle's own frame (x across it, z along it), for the Paddle at centre z pz turned rot
+function toPaddle(p, x, z, pz, rot) {
+  const dx = x - p.side * PADDLE_X, dz = z - pz, c = Math.cos(rot), sn = Math.sin(rot);
+  return [dx * c - dz * sn, dx * sn + dz * c];
+}
+function fromPaddle(p, lx, lz) {
+  const rot = rotSim(p), c = Math.cos(rot), sn = Math.sin(rot);
+  return [p.side * PADDLE_X + lx * c + lz * sn, p.z - lx * sn + lz * c];
+}
+const fmtSteps = n => Number.isInteger(n) ? String(n) : n.toFixed(1);
+const RETURN_DY = [-15, -10, -5, -1.25, 1.25, 5, 10, 15];          // the Segmented paddle's 8 segments, top to bottom
+const ENGLISH = 0.5, ENGLISH_CLAMP = 15;
+const TWIST_SLOPE = [0, 0.12, 0.25, 0.36], TWIST_STEP_T = 0.08, SWING_STEP_T = 0.04, STAGGER_T = 0.5;
+// The Swing's pace grows with the wind-up: SWING_STEP_T a step at level 1, twice as fast at 2, three times at 3.
+// Every Swing then takes as long, so a big wind-up must be let go as late as a flick: it cannot be prepared early.
+const swingRate = p => Math.max(1, p.wound) / SWING_STEP_T;   // steps a second
+const SMASH_HITSTOP = 0.03,   // a Smash only catches for a blink: longer reads as the Ball stopping dead
+  MISHIT_FACTOR = 0.5;
+const POINTS_PER_RETURN = 10, ACE_BONUS = 50, MATCH_SERVES = 9, SERVE_PAUSE = 1, OUT_PAUSE = 0.8;
+const PLAYGROUND_SERVE_PAUSE = 0.35;
+// The Match's opening: the Serve dots fill their sockets one by one, then each Paddle appears as a ball
+// and stretches out into its full length, and last the Ball pops in at the serve spot.
+const INTRO_DOT_AT = 0.15, INTRO_DOT_GAP = 0.08, INTRO_DOT_POP = 0.22;
+const INTRO_PADDLE_AT = INTRO_DOT_AT + MATCH_SERVES * INTRO_DOT_GAP + 0.15, INTRO_PADDLE_POP = 0.2, INTRO_PADDLE_GROW = 0.38;
+const INTRO_BALL_AT = INTRO_PADDLE_AT + INTRO_PADDLE_POP + INTRO_PADDLE_GROW + 0.12, INTRO_BALL_POP = 0.3;
+const INTRO_T = INTRO_BALL_AT + INTRO_BALL_POP;
+let introT = INTRO_T;   // time into the opening; INTRO_T once it is over
+const easeOutBack = t => { const c = 1.9; t = THREE.MathUtils.clamp(t, 0, 1) - 1; return 1 + (c + 1) * t * t * t + c * t * t; };   // the Playground serves almost at once: it is for practice, not suspense
+const CPU_REACTION = 0.2, CPU_DEAD = 0.6, CPU_TWIST_LEAD = 0.24, CPU_SWING_LEAD = 0.03, CPU_SMASH = 63 / 255, CPU_COUNTER = 127 / 255;
+const DARK = PALETTE.mode === 'dark';
+const C = name => new THREE.Color(PALETTE[name]);
+const mix = (a, b, t) => C(a).lerp(C(b), t);
+
+// players: 1 (vs the CPU), 2, or 3 for the Playground: no score, the Court's ends are Walls, and each side
+// is a player, the CPU or empty (ctrl), switched with 1 and 2 while it runs.
+let players = 1, phase = 'serve', phaseT = 0, hitstop = 0;
+let ctrl = ['player', 'cpu'];
+const PLAYGROUND = () => players === 3;
+const CTRL_NEXT = { player: 'cpu', cpu: 'off', off: 'player' };
+// smashes: the Rally's speed-up so far, in SMASH_STEPs (fractional: each Smash adds its SMASH_GAIN)
+let paddles, ball, pts = [0, 0], returns = [0, 0], rallyLen = 0, rallySpeed = SERVE_DX, smashes = 0, servesLeft = MATCH_SERVES, serveTo = -1;
+// The Backdrop (ADR-0006): a faint pattern on the Court, one of four stages chosen by the Serves left,
+// 8 frames each, still during a Serve and stepping faster with each Smash. Made in C64 pixels by the same
+// functions as tools/backdrop.py: a block repeating every 32x32 pixels, multicolour pixels 2 wide.
+const BACKDROP_STAGES = 4;                          // circles, diamonds, nested diamonds, breathing squares
+const BACKDROP_EVERY = [0.32, 0.16, 0.08];          // seconds a frame: at the Serve's speed, from 1 Smash, from 3
+let backdrop, backdropStage = 0, backdropFrame = 0, backdropT = 0, backdropRate = 0, backdropIn = 1;
+let composer = null, courtFloor, courtBase;
+let glowOn = saved.get('glow', true), trailOn = saved.get('trail', true);
+let softDot, ballHalo, ballMesh, ghosts = [], trail = [], ripples = [], netDashes = [], serveDots = [], endWalls = [], goalLines = [], dust;
+let pointsBoards = [], parts, partData;
+let shown = { pts: [-1, -1], rally: -1 };
+// the "P1" / "P2" / "CPU" tag by each Paddle as a Match opens: time since it was (re)shown, per side
+const TAG_HOLD = 1.4, TAG_FADE = 0.9;
+let tagT = [99, 99];
+// The mouse (0 cycles it) steers one player's Paddle (browsers merge every mouse into one pointer, so only one can):
+// 0 off, 1 P1, 2 P2. Its height on the Court is where the Paddle goes; hold the left button and flick
+// up or down to Twist, let go to Swing.
+let mouseFor = saved.get('mouse', 0), mouseLive = false, mouseHeld = false;
+// While it plays the pointer is grabbed (pointer lock): its up/down movement moves a virtual aim, so it
+// never leaves the window. Letting go of it (Esc) pauses the Match.
+let lockZ = 0, lockAskedAt = -1;
+const locked = () => document.pointerLockElement === renderer.domElement;
+addEventListener('pointermove', event => {
+  mouseLive = true;
+  // while the Paddle is Twisted, Swinging or Staggered it stands still, so the aim does too: no jump after
+  const held = paddles?.[mouseFor === 2 ? 1 : 0];
+  if (locked() && held?.twist === 'upright') lockZ = THREE.MathUtils.clamp(lockZ + event.movementY * (HALF_H * 2) / (innerHeight * 0.75), -HALF_H + PH, HALF_H - PH);
+});
+document.addEventListener('pointerlockchange', () => {
+  if (locked()) { const p = paddles[mouseFor === 2 ? 1 : 0]; lockZ = p.z; }
+  else if (state === 'playing') show('paused');
+});
+renderer.domElement.addEventListener('pointerdown', () => { if (state === 'playing' && mouseInPlay() && !locked()) askLock(); });
+const mouseInPlay = () => mouseFor > 0 && [0, 1].some(i => playerNumber(i) === mouseFor);
+function askLock() {
+  lockAskedAt = clockT;
+  try { renderer.domElement.requestPointerLock()?.catch?.(() => {}); } catch {}
+}
+// every frame: grabbed while a Match with the mouse runs, let go otherwise
+function syncLock() {
+  const want = state === 'playing' && mouseInPlay();
+  if (!want && locked()) document.exitPointerLock();
+  else if (want && !locked() && clockT - lockAskedAt > 0.5 && (navigator.userActivation?.isActive ?? true)) askLock();
+}
+addEventListener('pointerdown', event => { if (event.button === 0) mouseHeld = true; });
+addEventListener('pointerup', event => { if (event.button === 0) mouseHeld = false; });
+addEventListener('blur', () => { mouseHeld = false; });
+const playerNumber = i => ctrl[i] !== 'player' ? 0 : players === 1 ? (i === 0 ? 1 : 0) : i + 1;
+const mouseLabel = () => mouseFor ? `MOUSE: P${mouseFor}` : 'MOUSE: OFF';
+function toggleMouse() {
+  mouseFor = (mouseFor + 1) % 3;
+  saved.set('mouse', mouseFor);
+  $('mouse-mode').textContent = mouseLabel().toLowerCase();
+  notice(mouseLabel());
+}
+const tagText = i => ctrl[i] === 'cpu' ? 'CPU' : ctrl[i] === 'player' ? (players === 1 ? 'P1' : `P${i + 1}`) : '';
+
+// ---------- building ----------
+function canvasTexture(w, h, paint) {
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  const board = { canvas, ctx: canvas.getContext('2d'), texture, paint };
+  return board;
+}
+
+function makeBoard(w, h, worldW, worldH) {
+  const board = canvasTexture(w, h);
+  board.mesh = new THREE.Mesh(new THREE.PlaneGeometry(worldW, worldH), new THREE.MeshBasicMaterial({ map: board.texture, transparent: true, depthWrite: false }));
+  board.mesh.rotation.x = -Math.PI / 2;
+  scene.add(board.mesh);
+  return board;
+}
+
+let paddleGlowTexture = null;
+function makePaddle(side, colour) {
+  const group = new THREE.Group();
+  const lean = new THREE.Group();          // the Twist turns this one
+  group.add(lean);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(PW / 2, PH * 2 - PW, 6, 16), new THREE.MeshStandardMaterial({
+    color: colour, emissive: colour, emissiveIntensity: DARK ? 0.055 : 0.015, roughness: 0.3, metalness: 0.15 }));
+  body.rotation.x = Math.PI / 2;
+  body.castShadow = true;
+  {   // a morph target that pulls the capsule in to a ball as wide as the Paddle: the opening grows it back out
+    const geo = body.geometry, pos = geo.attributes.position, half = PH - PW / 2, ball = pos.array.slice();
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      ball[i * 3 + 1] = Math.abs(y) > half ? Math.sign(y) * (Math.abs(y) - half) : 0;
+    }
+    geo.morphAttributes.position = [new THREE.Float32BufferAttribute(ball, 3)];
+    geo.morphTargetsRelative = false;
+    body.updateMorphTargets();
+    body.morphTargetInfluences[0] = 0;
+  }
+  lean.add(body);
+  // a very faint glow around it: a soft capsule lying flat, turning with the Twist
+  paddleGlowTexture ??= (() => {
+    const g = canvasTexture(64, 256);
+    g.ctx.filter = 'blur(10px)';
+    g.ctx.fillStyle = '#ffffff';
+    g.ctx.beginPath(); g.ctx.roundRect(18, 18, 28, 220, 14); g.ctx.fill();
+    g.texture.needsUpdate = true;
+    return g.texture;
+  })();
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(PW + 1.4, PH * 2 + 1.4), new THREE.MeshBasicMaterial({ map: paddleGlowTexture, color: colour,
+    transparent: true, opacity: DARK ? 0.22 : 0.12, depthWrite: false, blending: DARK ? THREE.AdditiveBlending : THREE.NormalBlending }));
+  glow.rotation.x = -Math.PI / 2;
+  glow.userData.glow = true;
+  lean.add(glow);
+  // the mark: a bright stripe set into the face, in two halves; while the Paddle is turned, the
+  // Backward half's lights up (the Smash zone) and the other dims
+  const marks = [-1, 1].map(end => {
+    const mark = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, PH * 0.74),
+      new THREE.MeshStandardMaterial({ color: PALETTE.foreground, emissive: PALETTE.foreground, emissiveIntensity: DARK ? 0.8 : 0.2 }));
+    mark.position.set(-side * 0.1, 0.36, end * PH * 0.4);   // on the top edge, toward the face: seen from above
+    mark.userData.end = end;
+    lean.add(mark);
+    return mark;
+  });
+  group.position.set(side * PADDLE_X, 0.45, 0);
+  scene.add(group);
+  return { side, colour: new THREE.Color(colour), group, lean, body, marks, z: 0, vz: 0, dir: 0, fire: false, prevFire: false,
+    twist: 'upright', step: 0, timer: 0, face: 0, pending: false, squash: 0, give: 0, stagFlash: 0, angle: 0,
+    cpu: { plan: 'roll', react: 0 } };
+}
+
+function build() {
+  buildSky();
+
+  // the Court: a slightly different, clean surface
+  courtBase = DARK ? mix('background', 'foreground', 0.018) : mix('background', 'foreground', 0.04);
+  courtFloor = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W * 2, HALF_H * 2), new THREE.MeshBasicMaterial({ color: courtBase.clone() }));
+  courtFloor.rotation.x = -Math.PI / 2;
+  courtFloor.position.y = FLOOR_Y - 0.01;
+  // the Court's slab, its sides showing between the sunk floor and the page below at the open ends
+  const slabColour = mix('background', 'foreground', DARK ? 0.07 : 0.12);
+  // only its sides: no top or bottom, so the sky shows through the floor
+  const slabSide = new THREE.MeshStandardMaterial({ color: slabColour, roughness: 0.8 }), none = new THREE.MeshBasicMaterial({ visible: false });
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(HALF_W * 2, FLOOR_Y - PAGE_Y - 0.02, HALF_H * 2),
+    [slabSide, slabSide, none, none, slabSide, slabSide]);
+  slab.position.y = (FLOOR_Y + PAGE_Y) / 2 - 0.02;
+  slab.receiveShadow = true;
+  // The floor is semi-transparent: the stars and comets far below show faintly through it. Both are drawn
+  // first (renderOrder), so the floor blends over them rather than hiding them by depth.
+  courtFloor.material.transparent = true;
+  courtFloor.material.opacity = 0.82;
+  courtFloor.renderOrder = -2;
+  scene.add(slab);
+  scene.add(courtFloor);
+  // kept faint, but in colour: the line work tinted by the stage's colour, its accents in the colour itself
+  const own = ['blue', 'green', 'magenta', 'red'].map(name => C(name));
+  const grey = C('foreground');
+  const alphas = DARK ? new THREE.Vector2(0.09, 0.2) : new THREE.Vector2(0.16, 0.34);   // blended in linear light: dark needs far less
+  backdrop = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W * 2, HALF_H * 2), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { stage: { value: 0 }, frame: { value: 0 }, fade: { value: 1 }, grey: { value: grey }, own: { value: own }, alphas: { value: alphas } },
+    vertexShader: `varying vec2 vP;
+      void main() {
+        vec4 world = modelMatrix * vec4(position, 1.0);
+        vP = vec2(world.x, world.z) * 10.0;   // the original's scale: a tile every 32 C64 pixels
+        gl_Position = projectionMatrix * viewMatrix * world;
+      }`,
+    // The same four patterns as tools/backdrop.py, as smooth anti-aliased lines moving continuously.
+    fragmentShader: `uniform int stage; uniform float frame; uniform float fade; uniform vec3 grey; uniform vec3 own[4]; uniform vec2 alphas;
+      varying vec2 vP;
+      const float TAU = 6.2831853;
+      // the screen-space size of one unit of the Court, from its continuous position: never from the
+      // wrapped tile coordinates, whose jump at every tile seam would smear a line along it
+      float px() { return length(fwidth(vP)) * 0.7 + 0.001; }
+      // coverage of lines every \`period\` along metric m (which changes \`slope\` per unit at most), \`w\` wide
+      float lines(float m, float period, float w, float slope) {
+        float d = mod(m, period); d = min(d, period - d);
+        float aa = px() * slope * 0.8;
+        return 1.0 - smoothstep(w * 0.5 - aa, w * 0.5 + aa, d);
+      }
+      float dot2(vec2 d, float r) { float aa = px(); return 1.0 - smoothstep(r - aa, r + aa, length(d)); }
+      void main() {
+        if (fade <= 0.0) discard;
+        float f = frame;
+        vec2 d = mod(vP, 32.0) - 16.0, e = mod(vP, 16.0) - 8.0;
+        float g = 0.0, o = 0.0;
+        if (stage == 0) {                       // expanding circles
+          float r = length(d);
+          g = lines(r - 2.0 * f, 16.0, 1.1, 1.0) * (1.0 - 0.55 * smoothstep(6.0, 22.0, r));
+          o = dot2(d, 1.6);
+        } else if (stage == 1) {                // expanding diamonds
+          float m = abs(d.x) + 2.0 * abs(d.y);
+          g = lines(m - 4.0 * f, 32.0, 1.4, 2.2) * (1.0 - 0.5 * smoothstep(8.0, 32.0, m));
+          o = dot2(d, 1.6);
+        } else if (stage == 2) {                // nested diamonds
+          g = lines(abs(d.x) + 2.0 * abs(d.y) - 4.0 * f, 32.0, 1.4, 2.2);
+          o = lines(abs(e.x) + 2.0 * abs(e.y) - 2.0 * f, 16.0, 0.9, 2.2) * (1.0 - g);
+        } else {                                // breathing nested squares
+          g = lines(max(abs(d.x), abs(d.y)) - 2.0 * f, 16.0, 1.1, 1.0);
+          float breath = 3.0 - 2.0 * cos(TAU * (f + 0.5) / 8.0);
+          float sq = abs(max(abs(e.x), abs(e.y)) - breath);
+          float aa = px();
+          o = (1.0 - smoothstep(0.45 - aa, 0.45 + aa, sq)) * (1.0 - g);
+        }
+        float ag = g * alphas.x, ao = o * alphas.y;
+        float a = ag + ao * (1.0 - ag);
+        if (a < 0.001) discard;
+        vec3 lineColour = mix(grey, own[stage], 0.92);
+        gl_FragColor = vec4(mix(lineColour, own[stage], ao / a), a * fade);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  backdrop.rotation.x = -Math.PI / 2;
+  backdrop.position.y = FLOOR_Y - 0.005;
+  scene.add(backdrop);
+  const shadows = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W * 2, HALF_H * 2), new THREE.ShadowMaterial({ opacity: DARK ? 0.55 : 0.28 }));
+  shadows.rotation.x = -Math.PI / 2;
+  shadows.position.y = FLOOR_Y + 0.002;
+  shadows.receiveShadow = true;
+  scene.add(shadows);
+
+  // the Walls
+  // the Walls: the foreground toned down, so a pure-white theme does not set them ablaze
+  const wallColour = mix('foreground', 'background', 0.3);
+  const wallMat = new THREE.MeshStandardMaterial({ color: wallColour, emissive: wallColour, emissiveIntensity: DARK ? 0.08 : 0.05, roughness: 0.4 });
+  const lipColour = mix('foreground', 'background', 0.2);
+  const lipMat = new THREE.MeshStandardMaterial({ color: lipColour, emissive: lipColour, emissiveIntensity: DARK ? 0.1 : 0.04, roughness: 0.5 });
+  for (const s of [-1, 1]) {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(HALF_W * 2 + 0.8 + WALL_RUN * 2, WALL_TOP - PAGE_Y, 0.8), wallMat);
+    wall.position.set(0, (WALL_TOP + PAGE_Y) / 2, s * (HALF_H + 0.4));
+    wall.castShadow = wall.receiveShadow = true;
+    scene.add(wall);
+    // a bright lip along the top, so the Wall's height reads from above
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(HALF_W * 2 + 0.8 + WALL_RUN * 2, 0.06, 0.8), lipMat);
+    lip.position.set(0, WALL_TOP + 0.03, s * (HALF_H + 0.4));
+    scene.add(lip);
+  }
+  // the Net: dashes that light up with the Rally length
+  const dashGeo = new THREE.BoxGeometry(0.3, 0.12, 0.5);
+  for (let z = -HALF_H + 0.5, i = 0; z < HALF_H; z += 1, i++) {
+    const dash = new THREE.Mesh(dashGeo, new THREE.MeshStandardMaterial({ color: PALETTE.muted, emissive: PALETTE.accent, emissiveIntensity: 0 }));
+    dash.position.set(0, FLOOR_Y + 0.06, z);
+    scene.add(dash);
+    netDashes.push(dash);
+  }
+  // Serves left, above the top Wall
+  const dotGeo = new THREE.SphereGeometry(0.22, 12, 8);
+  for (let i = 0; i < MATCH_SERVES; i++) {
+    const dot = new THREE.Mesh(dotGeo, new THREE.MeshStandardMaterial({ color: PALETTE.accent, emissive: PALETTE.accent, emissiveIntensity: 0.4 }));
+    dot.position.set((i - (MATCH_SERVES - 1) / 2) * 0.9, WALL_TOP + 0.1, -HALF_H - 0.4);
+    dot.castShadow = true;
+    scene.add(dot);
+    serveDots.push(dot);
+  }
+  // the Playground's end Walls, closing the Court's open ends
+  for (const s of [-1, 1]) {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.5, WALL_TOP - PAGE_Y, HALF_H * 2 + 1.6), wallMat);
+    wall.position.set(s * (HALF_W + 0.25), (WALL_TOP + PAGE_Y) / 2, 0);
+    wall.castShadow = wall.receiveShadow = true;
+    wall.visible = false;
+    scene.add(wall);
+    endWalls.push(wall);
+  }
+
+  // Points, painted on the Court either side of the Net, as on the C64; the Ball passes over them
+  for (const s of [-1, 1]) {
+    const board = makeBoard(512, 256, 8, 4);
+    board.mesh.position.set(s * 4.6, FLOOR_Y + 0.005, -HALF_H + 3.1);
+    board.side = s; board.pop = 0;
+    pointsBoards.push(board);
+  }
+
+  paddles = [makePaddle(-1, PALETTE.cyan), makePaddle(1, PALETTE.orange)];
+
+  const GOAL_BEAM_GAP = 0.9;   // the height between the stacked goal beams
+  // the goal lines: a laser beam along each of the floor's open ends, between the Walls, in its defender's colour,
+  // a thin white-hot core inside a soft additive glow, and a faint glow where it meets the floor
+  const beamGlow = canvasTexture(16, 128);
+  {
+    const { ctx } = beamGlow, g = ctx.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255,0.35)');
+    g.addColorStop(0.5, 'rgba(255,255,255,1)'); g.addColorStop(0.58, 'rgba(255,255,255,0.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 16, 128);
+    beamGlow.texture.needsUpdate = true;
+  }
+  const glowBlend = DARK ? THREE.AdditiveBlending : THREE.NormalBlending;
+  paddles.forEach(p => {
+    const line = new THREE.Group();
+    const len = HALF_H * 2;
+    const coreMat = new THREE.MeshBasicMaterial({ color: p.colour.clone().lerp(new THREE.Color('#ffffff'), 0.6), toneMapped: false });
+    const glowMat = new THREE.MeshBasicMaterial({ map: beamGlow.texture, color: p.colour, transparent: true, depthWrite: false,
+      blending: glowBlend, opacity: DARK ? 0.9 : 0.6, side: THREE.DoubleSide, toneMapped: false });
+    // three beams stacked up the Wall's height: the one at the floor, one below it and one above
+    for (const y of [-GOAL_BEAM_GAP, 0, GOAL_BEAM_GAP]) {
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, len, 12), coreMat);
+      core.rotation.x = Math.PI / 2;
+      core.position.y = y;
+      line.add(core);
+      for (const turn of [0, Math.PI / 2]) {           // two crossed planes, so it glows from any angle
+        const glow = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.4), glowMat);
+        glow.rotation.set(turn, Math.PI / 2, 0, 'YXZ');
+        glow.position.y = y;
+        glow.userData.glow = true;
+        line.add(glow);
+      }
+    }
+    const floorGlow = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.6), glowMat.clone());
+    floorGlow.material.opacity *= 0.35;
+    floorGlow.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+    floorGlow.position.y = 0.004 - 0.08;
+    floorGlow.userData.glow = true;
+    line.add(floorGlow);
+    line.position.set(p.side * GOAL_X, FLOOR_Y + 0.08, 0);   // where the Ball counts as a goal
+    line.userData = { glowMat, floorMat: floorGlow.material, base: glowMat.opacity };
+    scene.add(line);
+    goalLines.push(line);
+  });
+
+  // the Ball, its trail, and the ripples a touch leaves
+  const ballColour = C('foreground');
+  ballMesh = new THREE.Mesh(new THREE.SphereGeometry(R, 24, 16), new THREE.MeshStandardMaterial({ color: ballColour, emissive: ballColour, emissiveIntensity: DARK ? 0.9 : 0.25, roughness: 0.2 }));
+  ballMesh.castShadow = true;
+  scene.add(ballMesh);
+  // a round soft dot for the sparks (Points draw as squares without one)
+  const dot = canvasTexture(128, 128);
+  const grad = dot.ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.25, 'rgba(255,255,255,0.55)');
+  grad.addColorStop(0.6, 'rgba(255,255,255,0.12)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+  dot.ctx.fillStyle = grad; dot.ctx.fillRect(0, 0, 128, 128);
+  dot.texture.needsUpdate = true;
+  softDot = dot.texture;
+  if (DARK) {
+    ballHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot, color: ballColour, transparent: true, depthWrite: false,
+      opacity: 0.25, blending: THREE.AdditiveBlending }));
+    scene.add(ballHalo);
+  }
+  buildHitboxes();
+  for (let i = 0; i < 6; i++) {
+    const ghost = new THREE.Mesh(ballMesh.geometry, new THREE.MeshBasicMaterial({ color: ballColour, transparent: true, opacity: 0, depthWrite: false }));
+    scene.add(ghost);
+    ghosts.push(ghost);
+  }
+  const ringGeo = new THREE.RingGeometry(0.42, 0.6, 40);
+  for (let i = 0; i < 8; i++) {
+    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: PALETTE.foreground, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = FLOOR_Y + 0.05;
+    ring.userData.age = 1;
+    scene.add(ring);
+    ripples.push(ring);
+  }
+
+  // sparks and fire
+  const N = 500;
+  partData = { n: N, pos: new Float32Array(N * 3), col: new Float32Array(N * 3), vel: new Float32Array(N * 3), life: new Float32Array(N), max: new Float32Array(N), base: [], next: 0 };
+  for (let i = 0; i < N; i++) { partData.pos[i * 3 + 1] = -50; partData.base.push(new THREE.Color()); }
+  const pg = new THREE.BufferGeometry();
+  pg.setAttribute('position', new THREE.BufferAttribute(partData.pos, 3));
+  pg.setAttribute('color', new THREE.BufferAttribute(partData.col, 3));
+  parts = new THREE.Points(pg, new THREE.PointsMaterial({ map: softDot, size: 0.45, vertexColors: true, transparent: true, depthWrite: false,
+    blending: DARK ? THREE.AdditiveBlending : THREE.NormalBlending }));
+  parts.frustumCulled = false;
+  scene.add(parts);
+
+  // slow dust over the Court: a layer just above the sunk floor, under the Ball, Paddles and Wall tops,
+  // so every solid thing hides the stars behind it while the floor's pattern never does
+  const D = 70, dp = new Float32Array(D * 3);
+  for (let i = 0; i < D; i++) { dp[i * 3] = (random() - 0.5) * HALF_W * 2; dp[i * 3 + 1] = FLOOR_Y + 0.08 + random() * 0.9; dp[i * 3 + 2] = (random() - 0.5) * HALF_H * 2; }
+  const dg = new THREE.BufferGeometry();
+  dg.setAttribute('position', new THREE.BufferAttribute(dp, 3));
+  dust = new THREE.Points(dg, new THREE.PointsMaterial({ size: 0.09, color: PALETTE.foreground, transparent: true, opacity: DARK ? 0.35 : 0.25, depthWrite: false }));
+  scene.add(dust);
+
+  // low and to the side, so the Ball's and Paddles' shadows fall clear of them on the sunk floor
+  sun.position.set(0, 20, 9);
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.bias = -0.0005;
+  Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 20, bottom: -20, near: 1, far: 60 });
+  sun.shadow.camera.updateProjectionMatrix();
+}
+
+function resized() {
+  // a long lens: a narrow field of view from further back keeps the perspective's keystone small, so the
+  // side Walls and the Paddles stand nearly square to the screen instead of leaning in as if the Court were turned
+  camera.fov = 24; camera.far = 400;
+  camera.up.set(0, 1, 0);   // no roll: the Walls run level with the screen's top edge
+  camera.updateProjectionMatrix();
+  fitCamera(HALF_W * 2 + 1.5, VIEW_HALF_H * 2 + 5, { tilt: 1.22, target: [0, 0, 0], margin: 0.94 });
+  if (composer) { composer.setSize(innerWidth, innerHeight); composer.setPixelRatio(renderer.getPixelRatio()); }
+}
+
+// ---------- the sky: the Court floats over a starfield ----------
+// Stars far below, of every size and brightness, drifting at speeds by depth (near ones faster) and
+// twinkling; now and then a comet. Its randomness is Math.random: it must not move the game's seeded rounds.
+const SKY_W = 130, SKY_NEAR = -28, SKY_FAR = -75;
+let stars, comets = [], cometWait = 6;
+function buildSky() {
+  const N = 3200, pos = new Float32Array(N * 3), tint = new Float32Array(N * 3), info = new Float32Array(N * 4);
+  const base = DARK ? C('foreground').lerp(new THREE.Color('#ffffff'), 0.45) : C('foreground');
+  const hues = ['blue', 'yellow', 'cyan', 'orange', 'red'].map(C);
+  for (let i = 0; i < N; i++) {
+    const depth = Math.random();                                     // 0 near, 1 far
+    pos[i * 3] = (Math.random() * 2 - 1) * SKY_W;
+    pos[i * 3 + 1] = THREE.MathUtils.lerp(SKY_NEAR, SKY_FAR, depth);
+    pos[i * 3 + 2] = THREE.MathUtils.lerp(-150, 70, Math.random());
+    const m = Math.pow(Math.random(), 3.2);                          // magnitude: most faint, a few bright
+    const c = Math.random() < 0.3 ? base.clone().lerp(hues[Math.floor(Math.random() * hues.length)], 0.45) : base.clone();
+    tint.set([c.r, c.g, c.b], i * 3);
+    info.set([
+      0.8 + m * 3.6 + (Math.random() < 0.01 ? 1.6 : 0),               // size in pixels
+      0.18 + 0.82 * Math.min(1, m * 1.4 + Math.random() * 0.25),      // brightness
+      THREE.MathUtils.lerp(1.1, 0.25, depth),                         // drift speed
+      Math.random() * 6.283,                                          // twinkle phase
+    ], i * 4);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('tint', new THREE.BufferAttribute(tint, 3));
+  g.setAttribute('info', new THREE.BufferAttribute(info, 4));
+  stars = new THREE.Points(g, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: DARK ? THREE.AdditiveBlending : THREE.NormalBlending,
+    uniforms: { time: { value: 0 }, pr: { value: renderer.getPixelRatio() }, light: { value: DARK ? 0 : 1 } },
+    vertexShader: `attribute vec3 tint; attribute vec4 info; uniform float time, pr;
+      varying vec3 vC; varying float vB;
+      void main() {
+        vec3 p = position;
+        p.x = mod(p.x + info.z * time + ${SKY_W.toFixed(1)}, ${(SKY_W * 2).toFixed(1)}) - ${SKY_W.toFixed(1)};
+        float tw = 0.75 + 0.25 * sin(time * (0.8 + fract(info.w * 7.3) * 3.0) + info.w);
+        vB = info.y * tw; vC = tint;
+        gl_PointSize = info.x * pr * (0.9 + 0.1 * tw);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: `uniform float light; varying vec3 vC; varying float vB;
+      void main() {
+        float d = length(gl_PointCoord - 0.5);
+        float a = smoothstep(0.5, 0.0, d);
+        a = (a * a + smoothstep(0.18, 0.0, d)) * 0.8 * vB;
+        if (a < 0.003) discard;
+        gl_FragColor = vec4(vC, min(1.0, a * (light > 0.5 ? 0.8 : 1.0)));
+        #include <colorspace_fragment>
+      }`,
+  }));
+  stars.frustumCulled = false;
+  stars.renderOrder = -3;
+  scene.add(stars);
+}
+
+function makeCometTexture() {
+  const t = canvasTexture(256, 32);
+  const { ctx } = t;
+  const along = ctx.createLinearGradient(0, 0, 256, 0);
+  along.addColorStop(0, 'rgba(255,255,255,0)'); along.addColorStop(0.75, 'rgba(255,255,255,0.35)'); along.addColorStop(0.93, 'rgba(255,255,255,1)');
+  along.addColorStop(1, 'rgba(255,255,255,0)');   // soft rounded-off end tucked under the head, not a square cut
+  ctx.fillStyle = along; ctx.fillRect(0, 0, 256, 32);
+  ctx.globalCompositeOperation = 'destination-in';   // taper across: thin at the tail, full at the head
+  const across = ctx.createLinearGradient(0, 0, 0, 32);
+  across.addColorStop(0, 'rgba(255,255,255,0)'); across.addColorStop(0.5, 'rgba(255,255,255,1)'); across.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = across; ctx.fillRect(0, 0, 256, 32);
+  t.texture.needsUpdate = true;
+  return t.texture;
+}
+
+function spawnComet() {
+  let comet = comets.find(c => !c.group.visible);
+  if (!comet) {
+    if (comets.length >= 2) return;
+    const colour = DARK ? C('foreground').lerp(C('cyan'), 0.3).lerp(new THREE.Color('#ffffff'), 0.4) : C('foreground');
+    const blending = DARK ? THREE.AdditiveBlending : THREE.NormalBlending;
+    const group = new THREE.Group();
+    const tail = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(-0.5, 0, 0), new THREE.MeshBasicMaterial({
+      map: comets.texture ??= makeCometTexture(), color: colour, transparent: true, depthWrite: false, blending, fog: false }));
+    tail.rotation.x = -Math.PI / 2;
+    const head = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot, color: colour, transparent: true, depthWrite: false, blending, fog: false }));
+    tail.renderOrder = -3; head.renderOrder = -2.5;   // head after its tail, still before the floor (-2)
+    group.add(tail, head);
+    scene.add(group);
+    comet = { group, tail, head };
+    comets.push(comet);
+  }
+  // from beyond one side of the view across to the other, so it shows either side of the Court
+  const from = Math.random() < 0.5 ? -1 : 1, y = THREE.MathUtils.lerp(-32, -50, Math.random());
+  const angle = (from < 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.9, speed = 7 + Math.random() * 6;
+  Object.assign(comet, { age: 0, life: 150 / speed, speed, angle,
+    length: 12 + Math.random() * 14, width: 0.55 + Math.random() * 0.5 });
+  comet.group.position.set(from * 75, y, THREE.MathUtils.lerp(-80, 5, Math.random()));
+  comet.group.rotation.y = angle;
+  comet.tail.scale.set(comet.length, comet.width, 1);
+  comet.head.scale.setScalar(comet.width * 4);
+  comet.group.visible = true;
+}
+
+function drawSky(dt) {
+  stars.material.uniforms.time.value = clockT;
+  stars.material.uniforms.pr.value = renderer.getPixelRatio();
+  cometWait -= dt;
+  if (cometWait <= 0) { spawnComet(); cometWait = 9 + Math.random() * 16; }
+  for (const c of comets) {
+    if (!c.group.visible) continue;
+    c.age += dt;
+    if (c.age >= c.life) { c.group.visible = false; continue; }
+    c.group.position.x += Math.cos(c.angle) * c.speed * dt;
+    c.group.position.z -= Math.sin(c.angle) * c.speed * dt;
+    const fade = Math.min(1, c.age / 0.4, (c.life - c.age) / 0.8);
+    c.tail.material.opacity = fade * (DARK ? 0.75 : 0.45);
+    c.head.material.opacity = fade * (DARK ? 0.9 : 0.5);
+  }
+}
+
+// ---------- a Match ----------
+function reset() {
+  pts = [0, 0];
+  servesLeft = MATCH_SERVES; backdropStage = -1;
+  rallySpeed = SERVE_DX; smashes = 0;
+  serveTo = -1;   // the first Serve always goes to cyan
+  for (const p of paddles) Object.assign(p, { z: 0, vz: 0, dir: 0, fire: false, prevFire: true, twist: 'upright', step: 0, wound: 0, t: 0, timer: 0, pending: false, squash: 0, give: 0, stagFlash: 0, cpu: { plan: 'roll', react: 0 } });
+  ball = { x: 0, z: 0, vx: 0, vz: 0, smash: false, dull: false };
+  hitstop = 0;
+  trail = [];
+  newServe();
+  // the opening plays before the first Serve; the Playground has no Serve dots, so it starts at the Paddles
+  introT = players === 3 ? INTRO_PADDLE_AT - 0.1 : 0;
+  phaseT += INTRO_T - introT;
+  score = 0;
+  if (players !== 3) ctrl = players === 1 ? ['player', 'cpu'] : ['player', 'player'];
+  tagT = [introT, introT];   // in step with the opening
+  showMode();
+}
+
+function showMode() {
+  const pg = PLAYGROUND();
+  $('mode').textContent = players !== 3 ? ''
+    : `PLAYGROUND · CYAN ${ctrl[0].toUpperCase()} · ORANGE ${ctrl[1].toUpperCase()}`;
+  $('pg').textContent = pg ? '1 / 2 switch a side (player, CPU, empty) · R serve again · − + Rally speed · H hitboxes · X back to the title' : '';
+  paddles.forEach((p, i) => { p.group.visible = ctrl[i] !== 'off'; });
+  for (const dot of serveDots) dot.visible = !pg;
+  for (const wall of endWalls) wall.visible = pg;
+  for (const line of goalLines) line.visible = !pg;   // the Playground closes its ends with Walls
+  for (const board of pointsBoards) board.mesh.visible = !pg;   // no score in the Playground
+  $('speed').classList.toggle('show', pg);
+  $('hiscore').style.visibility = pg ? 'hidden' : '';   // no score in the Playground: the Ball's info takes its place
+  hitboxes.visible = pg && showHitboxes;
+}
+
+function chooseBackdrop() {
+  // a random pattern at every Serve, kept until the next; never the same twice running, so each Serve shows a change
+  const next = backdropStage < 0 ? Math.floor(random() * BACKDROP_STAGES)
+    : (backdropStage + 1 + Math.floor(random() * (BACKDROP_STAGES - 1))) % BACKDROP_STAGES;
+  backdropStage = next; backdropFrame = 0; backdropIn = 0;
+  backdropT = 0;
+}
+
+function newServe() {
+  chooseBackdrop();
+  phase = 'serve'; phaseT = PLAYGROUND() ? PLAYGROUND_SERVE_PAUSE : SERVE_PAUSE;
+  ball.x = ball.px = 0; ball.z = ball.pz = 0; ball.vx = 0; ball.vz = 0; ball.smash = false; ball.dull = false;
+  rallyLen = 0; returns = [0, 0];
+  if (!PLAYGROUND()) { rallySpeed = SERVE_DX; smashes = 0; }   // the Playground keeps the speed it was set to
+  trail = [];
+}
+
+function launch() {
+  phase = 'rally';
+  ball.vx = serveTo * (PLAYGROUND() ? rallySpeed : SERVE_DX);
+  ball.vz = (0.6 + random() * 3.1) * (random() < 0.5 ? -1 : 1);
+  sound(660, 0.08, 'square', 990, 0.08);
+}
+
+function readInput() {
+  // a lone player takes both sets of keys; two players split them: W S + Space, and the arrows + Enter
+  const solo = ctrl.filter(c => c === 'player').length === 1;
+  paddles.forEach((p, i) => {
+    if (ctrl[i] === 'cpu') return cpuThink(p);   // the CPU keeps its own fire held across steps: not cleared here
+    p.dir = 0; p.fire = false;
+    if (ctrl[i] !== 'player') return;
+    const left = solo || i === 0, right = solo || i === 1;
+    p.dir = ((left && isHeld('s')) || (right && isHeld('adown')) ? 1 : 0) - ((left && isHeld('w')) || (right && isHeld('aup')) ? 1 : 0);
+    p.fire = (left && isHeld('fire1')) || (right && isHeld('fire2'));
+    p.aim = undefined;
+    if (mouseFor && playerNumber(i) === mouseFor) {
+      p.fire ||= mouseHeld;
+      if (p.dir) mouseLive = false;          // the keys take over until the mouse moves again
+      else if (locked()) {
+        const moved = lockZ - (p.lastAim ?? lockZ);
+        p.dir = Math.abs(moved) > 0.03 ? Math.sign(moved) : 0;
+        p.aim = p.lastAim = lockZ;
+      } else if (mouseLive) {
+        const hit = pickPlane(0.45);
+        if (hit) {
+          const aim = THREE.MathUtils.clamp(hit.z, -HALF_H + PH, HALF_H - PH), moved = aim - (p.lastAim ?? aim);
+          p.dir = Math.abs(moved) > 0.03 ? Math.sign(moved) : 0;   // the flick's way, for a Twist
+          p.aim = p.lastAim = aim;
+        }
+      }
+    }
+  });
+}
+
+// The Twist: a new press of fire with up or down turns the Paddle that way and freezes it, a step more
+// every TWIST_STEP_T up to 3; letting go Swings it back upright a step every SWING_STEP_T.
+function paddleUpdate(p, dt) {
+  const newPress = p.fire && !p.prevFire;
+  p.prevFire = p.fire;
+  if (p.twist === 'stagger') {
+    p.vz = 0; p.timer -= dt;
+    if (p.timer <= 0) { p.twist = 'upright'; p.pending = false; }
+  } else if (p.twist === 'upright') {
+    if (newPress) p.pending = true;
+    if (!p.fire) p.pending = false;
+    if (p.pending && p.dir) {
+      Object.assign(p, { twist: 'twist', face: p.dir, step: 1, timer: TWIST_STEP_T, vz: 0, pending: false });
+      sound(170, 0.06, 'sawtooth', 240, 0.05);
+      return;
+    }
+    if (p.aim !== undefined) {   // the mouse is the easy mode: the Paddle jumps straight to the pointer, no speed cap
+      const move = p.aim - p.z;
+      p.z += move; p.vz = move / dt;
+      return;
+    }
+    if (!p.dir || Math.sign(p.vz) !== p.dir) p.vz = 0;
+    if (p.dir) p.vz = THREE.MathUtils.clamp(p.vz + p.dir * PADDLE_ACCEL * dt, -PADDLE_SPEED, PADDLE_SPEED);
+    const z = THREE.MathUtils.clamp(p.z + p.vz * dt, -HALF_H + PH, HALF_H - PH);
+    if (z !== p.z + p.vz * dt) p.vz = 0;
+    p.z = z;
+  } else if (p.twist === 'twist') {
+    p.vz = 0;
+    if (p.fire) {
+      p.timer -= dt;
+      if (p.timer <= 0 && p.step < 3) { p.step++; p.timer = TWIST_STEP_T; sound(170 + p.step * 40, 0.04, 'sawtooth', 240 + p.step * 40, 0.04); }
+    } else {
+      p.twist = 'swing'; p.wound = p.step; p.t = p.step;   // the wind-up the Smash is paid by
+      noise(0.08, 0.08, 4000);
+    }
+  } else if (p.twist === 'swing') {
+    // the forward swing: a step every SWING_STEP_T, through upright to the overshoot
+    p.vz = 0; p.t -= dt * swingRate(p);
+    const peak = -OVERSHOOT[Math.max(1, p.wound)];
+    if (p.t <= peak) { p.t = peak; p.twist = 'settle'; }
+  } else if (p.twist === 'settle') {
+    // back from the overshoot to upright, at the same pace
+    p.vz = 0; p.t += dt * swingRate(p) / 2;   // settles at half the Swing's pace, so the overshoot reads
+    if (p.t >= 0) { p.t = 0; p.step = 0; p.twist = 'upright'; p.pending = false; }
+  }
+}
+
+// The CPU opponent: plays a Paddle (the right one in a Match, either in the Playground) by a player's rules, with a reaction delay and a plan per approach.
+function cpuThink(p) {
+  const c = p.cpu, s = p.side;
+  if (phase !== 'rally' || ball.vx * s <= 0) { p.dir = 0; p.fire = false; c.plan = 'roll'; return; }
+  if (c.plan === 'roll') {
+    c.react = CPU_REACTION;
+    c.plan = random() < (ballStaggers() ? CPU_COUNTER : CPU_SMASH) ? 'smash' : 'none';   // it never Blocks
+  }
+  if (c.react > 0) { c.react -= STEP; p.dir = 0; return; }
+  const t = (s * (FACE - R) - ball.x) / ball.vx;
+  const predZ = ball.z + ball.vz * Math.max(t, 0);
+  if (p.twist === 'twist' || p.twist === 'swing' || p.twist === 'settle') {
+    p.dir = 0;
+    if (c.plan === 'smash' && p.twist === 'twist' && t <= CPU_SWING_LEAD) p.fire = false;
+    return;
+  }
+  if (p.twist === 'stagger') { p.dir = 0; p.fire = false; return; }
+  p.fire = false;
+  const face = ball.z < p.z ? -1 : 1;
+  const aim = c.plan === 'smash' ? face * PH / 2 : 0;
+  const diff = ball.z - aim - p.z;
+  p.dir = Math.abs(diff) > CPU_DEAD ? Math.sign(diff) : 0;
+  if (c.plan === 'smash' && t <= CPU_SWING_LEAD) { c.plan = 'none'; return; }
+  if (c.plan === 'smash') {
+    const rel = predZ - p.z;
+    const linedAtFace = c.plan === 'smash' ? rel * face > 0.15 && Math.abs(rel) < PH - 0.1 : Math.abs(rel) < PH;
+    if (t <= CPU_TWIST_LEAD && Math.abs(diff) <= CPU_DEAD && linedAtFace) { p.fire = true; p.dir = face; }
+  }
+}
+
+function update(dt) {
+  // where things were before this step: draw() blends toward the new spot by how far the frame is into
+  // the next step, so motion is smooth at any refresh rate instead of jumping 0, 1 or 2 steps a frame
+  ball.px = ball.x; ball.pz = ball.z;
+  for (const p of paddles) p.pz = p.z;
+  if (wasPressed('mouse')) toggleMouse();
+  if (PLAYGROUND() && playgroundKeys()) return;
+  if (hitstop > 0) { hitstop -= dt; return; }
+  if (introT < INTRO_T) introStep(dt);
+  readInput();
+  for (const p of paddles) { p.prevRot = rotSim(p); p.prevZ = p.z; }   // where each face was, for the sweep test
+  const formed = introT >= INTRO_PADDLE_AT + INTRO_PADDLE_POP + INTRO_PADDLE_GROW;   // no moving a Paddle still taking shape
+  paddles.forEach((p, i) => { if (ctrl[i] !== 'off' && formed) paddleUpdate(p, dt); });
+  if (phase === 'serve') {
+    phaseT -= dt;
+    if (phaseT <= 0) launch();
+  } else if (phase === 'rally') {
+    moveBall(dt);
+  } else if (phase === 'out') {
+    phaseT -= dt;
+    if (phaseT <= 0) {
+      if (servesLeft <= 0 && pts[0] !== pts[1]) return finish();
+      if (servesLeft <= 0) notice('EXTRA SERVE');
+      newServe();
+    }
+  }
+  score = players === 1 ? pts[0] : 0;
+}
+
+// the opening's sounds and sparks, as each piece arrives
+function introStep(dt) {
+  const was = introT;
+  introT = Math.min(INTRO_T, introT + dt);
+  const crossed = at => was < at && introT >= at;
+  if (!PLAYGROUND()) for (let i = 0; i < MATCH_SERVES; i++) {
+    if (crossed(INTRO_DOT_AT + i * INTRO_DOT_GAP)) sound(520 * Math.pow(2, i / 12), 0.05, 'square', 780 * Math.pow(2, i / 12), 0.05);
+  }
+  if (crossed(INTRO_PADDLE_AT)) sound(180, 0.12, 'triangle', 360, 0.12);
+  if (crossed(INTRO_PADDLE_AT + INTRO_PADDLE_POP)) {
+    sound(240, 0.3, 'sawtooth', 620, 0.05);
+    paddles.forEach((p, i) => { if (ctrl[i] !== 'off') burst(p.side * PADDLE_X, p.z, 10, p.colour, 3); });
+  }
+  if (crossed(INTRO_BALL_AT)) { sound(880, 0.1, 'sine', 1320, 0.12); ripple(ball.x, ball.z, 0.8); }
+}
+
+// Back to the title screen, mid-Match or from the Playground (T on the pause screen, X in the Playground).
+// The round is abandoned: no end screen, no best score.
+function toTitle() {
+  players = 1;
+  hitboxes.visible = false;
+  $('pg').textContent = '';
+  $('speed').classList.remove('show');
+  $('notice').classList.remove('go');
+  show('title');
+}
+
+// The Playground's own keys; true when it left for the title screen
+function playgroundKeys() {
+  for (const [i, action] of [[0, 'one'], [1, 'two']]) if (wasPressed(action)) {
+    ctrl[i] = CTRL_NEXT[ctrl[i]];
+    const p = paddles[i];
+    Object.assign(p, { dir: 0, vz: 0, fire: false, prevFire: true, twist: 'upright', step: 0, pending: false, cpu: { plan: 'roll', react: 0 } });
+    notice(`${i ? 'ORANGE' : 'CYAN'}: ${ctrl[i].toUpperCase()}`);
+    tagT[i] = INTRO_T;
+    showMode();
+  }
+  if (wasPressed('reserve')) {
+    // serve again: to the only player when there is one (else either side), from the Serve's own speed
+    const humans = [0, 1].filter(i => ctrl[i] === 'player');
+    serveTo = humans.length === 1 ? paddles[humans[0]].side : random() < 0.5 ? -1 : 1;
+    rallySpeed = SERVE_DX; smashes = 0;
+    newServe(); showMode();
+  }
+  const step = (wasPressed('faster') ? 1 : 0) - (wasPressed('slower') ? 1 : 0);
+  if (step) {
+    smashes = THREE.MathUtils.clamp(smashes + step, 0, 20);
+    rallySpeed = Math.min(SERVE_DX + smashes * SMASH_STEP, MAX_DX);
+    if (phase === 'rally' && !ball.dull) ball.vx = Math.sign(ball.vx) * rallySpeed;
+    notice(`SPEED ${fmtSteps(smashes)}${rallySpeed >= STAGGER_DX - 0.01 ? ' · SMASHES STAGGER' : ''}`);
+    showMode();
+  }
+  if (wasPressed('hitbox')) { showHitboxes = !showHitboxes; notice(showHitboxes ? 'HITBOXES ON' : 'HITBOXES OFF'); showMode(); }
+  if (wasPressed('exit')) { toTitle(); return true; }
+  return false;
+}
+
+// The Playground's Court ends: Walls. The Ball bounces back; a Smash burns out and the Rally length starts again.
+function endWallBounce(s) {
+  ball.x = 2 * s * (HALF_W - R) - ball.x;
+  ball.vx = -s * rallySpeed;          // back at the Rally's speed: a Mishit's slowness and a Smash's fire end here
+  ball.smash = false; ball.dull = false;
+  rallyLen = 0; returns = [0, 0];
+  sound(200, 0.06, 'square', 160, 0.08);
+  ripple(s * HALF_W, ball.z, 1);
+}
+
+// The Paddle's body: a capsule (its segment's half-length and radius), turned as it is drawn. The face test
+// above makes a Return; this catches what it can't: the Ball against a Paddle's ends or sides, or a Paddle
+// driven onto a Ball beside it. The Ball deflects off the surface at the touch, carried along by the Paddle's
+// own movement, and the touch is a plain Return (see below).
+const CAPSULE_HALF = PH - PW / 2, CAPSULE_R = PW / 2;
+const SIDE_PUSH = 0.35;   // the share of a Paddle's shove passed on to the Ball's speed
+function sideContact(p) {
+  const s = p.side, px = s * PADDLE_X;
+  // still coming at the face from the Net's side: the face test's (a turned Paddle's end juts out towards the Net)
+  const rot = rotSim(p), ax = Math.sin(rot), az = Math.cos(rot);   // the capsule's axis on the Court
+  // still coming at the face from the Net's side, within its length: the face test's
+  const [lx, lz] = toPaddle(p, ball.x, ball.z, p.z, rot);
+  if (ball.vx * s > 0 && lx * s < -PW / 2 - R * 0.25 && Math.abs(lz) <= PH + R) return;
+  const along = THREE.MathUtils.clamp((ball.x - px) * ax + (ball.z - p.z) * az, -CAPSULE_HALF, CAPSULE_HALF);
+  let nx = ball.x - (px + ax * along), nz = ball.z - (p.z + az * along);
+  const dist = Math.hypot(nx, nz), reach = R + CAPSULE_R;
+  if (dist >= reach + 0.02) { p.touching = false; return; }   // apart: the next touch is a new one
+  if (dist >= reach) return;                                  // resting against it: still the same touch
+  if (dist < 1e-6) { nx = -s; nz = 0; } else { nx /= dist; nz /= dist; }
+  ball.x += nx * (reach - dist); ball.z += nz * (reach - dist);
+  // pinned between a Paddle's end and a Wall: out sideways, never through the Wall
+  const top = -HALF_H + R, bottom = HALF_H - R;
+  if (ball.z < top || ball.z > bottom) {
+    ball.z = THREE.MathUtils.clamp(ball.z, top, bottom);
+    nx = Math.sign(ball.x - px) || -s; nz = 0;
+    ball.x = px + nx * reach;
+  }
+  // bounce off the surface, in the Paddle's frame: a moving Paddle steers the Ball the way it shoves it, and
+  // passes on SIDE_PUSH of the part of its movement driven into the Ball (sliding past or pulling away gives
+  // nothing): the Ball leaves at most that much faster than it came
+  const speed0 = Math.hypot(ball.vx, ball.vz);
+  const rz = ball.vz - p.vz, dot = ball.vx * nx + rz * nz;
+  if (dot < 0) {
+    ball.vx -= 2 * dot * nx;
+    ball.vz = rz - 2 * dot * nz + p.vz;
+  }
+  // never left stalled across the Court (a pinned Ball has nothing to bounce off): some of its speed goes across,
+  // away from the Paddle, keeping its speed (a Ball at rest is sent off at a crawl)
+  const push = Math.max(0, p.vz * nz) * SIDE_PUSH;   // the Paddle's speed into the Ball, the share it passes on
+  const speed = Math.max(speed0, SERVE_DX * 0.5) + push, minVx = speed * 0.4;
+  const speed1 = Math.hypot(ball.vx, ball.vz);
+  if (speed1 > speed) { ball.vx *= speed / speed1; ball.vz *= speed / speed1; }
+  if (Math.abs(ball.vx) < minVx) {
+    const now = Math.max(Math.hypot(ball.vx, ball.vz), minVx);
+    ball.vx = (Math.sign(nx) || Math.sign(ball.vx) || -s) * minVx;
+    ball.vz = (Math.sign(ball.vz) || Math.sign(nz) || 1) * Math.sqrt(now * now - minVx * minVx);
+  }
+  if (dot < 0 || nz === 0) {
+    // a touch (the Ball and the Paddle meeting, not staying in contact while it shoves) is a Return: it counts for the Rally
+    // and the Points (so a Serve touched is no Ace), a fast enough Smash Staggers the Paddle as any plain
+    // Return does, and it ends a Smash's or a Mishit's look; it never speeds the Rally up
+    if (!p.touching) {
+      p.touching = true;
+      const staggers = ballStaggers();
+      ball.smash = false; ball.dull = false;
+      rallyLen++;
+      returns[p.side < 0 ? 0 : 1]++;
+      if (staggers) staggerPaddle(p);
+    }
+    if (clockT - (p.lastSide ?? -1) > 0.1) {   // the knock and its ripple at most every 0.1 s
+      p.lastSide = clockT;
+      noise(0.05, 0.16, 1400); sound(260, 0.04, 'triangle', 200, 0.08);
+      ripple(ball.x - nx * R, ball.z - nz * R, 0.6);
+      p.squash = Math.max(p.squash, 0.5);
+    }
+  }
+}
+
+// The face test, in the Paddle's turned frame: a Return when the Ball's leading edge crosses the face (the
+// side towards the Net) along its length, PH + R either side of the centre. The Ball's and the face's places
+// before and after the step are compared, so a face swung onto the Ball counts as well as a Ball flying onto
+// it. Returns where along the face it touched (for the segments and the Smash half), or null.
+function faceHit(p, bx0, bz0) {
+  const s = p.side;
+  if (ball.vx * s <= 0) return null;                           // only a Ball coming at this Paddle
+  const [lx0] = toPaddle(p, bx0, bz0, p.prevZ ?? p.z, p.prevRot ?? rotSim(p));
+  const [lx1, lz1] = toPaddle(p, ball.x, ball.z, p.z, rotSim(p));
+  const before = lx0 * s + R + PW / 2, after = lx1 * s + R + PW / 2;   // the edge past the face, towards the back
+  if (!(before <= 0 && after > 0 && Math.abs(lz1) <= PH + R)) return null;
+  [ball.x, ball.z] = fromPaddle(p, -s * (PW / 2 + R), lz1);   // set on the face, where it touched
+  return lz1;
+}
+
+function moveBall(dt) {
+  const px = ball.x, pz0 = ball.z;
+  ball.x += ball.vx * dt;
+  ball.z += ball.vz * dt;
+  const top = -HALF_H + R, bottom = HALF_H - R;
+  if (ball.z < top || ball.z > bottom) {
+    const s = ball.z < top ? -1 : 1;
+    ball.z = 2 * (s < 0 ? top : bottom) - ball.z;
+    ball.vz = -s * Math.abs(ball.vz);
+    sound(240, 0.045, 'square', 200, 0.07);
+    ripple(ball.x, s * HALF_H, 0.8);
+  }
+  for (const [i, p] of paddles.entries()) {
+    if (ctrl[i] === 'off') continue;
+    const along = faceHit(p, px, pz0);
+    if (along !== null) return hit(p, along);
+  }
+  for (const [i, p] of paddles.entries()) if (ctrl[i] !== 'off') sideContact(p);
+  if (PLAYGROUND()) {
+    if (ball.x < -HALF_W + R) endWallBounce(-1);
+    else if (ball.x > HALF_W - R) endWallBounce(1);
+    return;
+  }
+  if (ball.x < -GOAL_X) miss(-1);
+  else if (ball.x > GOAL_X) miss(1);
+}
+
+function staggerPaddle(p) {
+  Object.assign(p, { twist: 'stagger', step: 0, t: 0, timer: STAGGER_T, stagFlash: STAGGER_T, pending: false });
+  sound(90, 0.45, 'square', 55, 0.12); shake = Math.max(shake, 0.5);
+}
+
+// A Smashed Ball fast enough to Stagger whatever meets it but a Smash or a Mishit.
+const ballStaggers = () => ball.smash && rallySpeed >= STAGGER_DX - 0.01;
+
+function hit(p, along) {
+  const s = p.side, out = -s, me = s < 0 ? 0 : 1;
+  const incoming = Math.abs(ball.vx), rel = along;   // where along the (turned) face it touched
+  let kind = 'upright';
+  // no Block: a Paddle still held in its Twist returns the Ball plainly; only the Swing changes the Return
+  if (p.twist === 'swing') kind = (Math.sign(rel) || p.face) === p.face ? 'smash' : 'mishit';
+  const staggered = kind === 'upright' && ballStaggers();
+  // The face line's tilt, as the angle its outward normal makes with straight across the Court (towards the
+  // top Wall negative): every Return leaves relative to it. A Return's angle on the face (its segment and
+  // English, or square to it for a Smash or a Mishit) is turned by this, then held within RETURN_MAX_ANGLE,
+  // and the Ball keeps its speed across the Court: only the angle changes.
+  const faceAngle = s * rotSim(p);
+  const leave = (across, onFace) => across * Math.tan(THREE.MathUtils.clamp(Math.atan2(onFace, across) + faceAngle, -RETURN_MAX_ANGLE, RETURN_MAX_ANGLE));
+  let speed, vz;
+  ball.smash = false; ball.dull = false;
+  if (kind === 'upright') {
+    speed = rallySpeed;
+    const seg = THREE.MathUtils.clamp(Math.floor((rel + PH + R) / (2 * (PH + R)) * 8), 0, 7);
+    vz = leave(speed, THREE.MathUtils.clamp(RETURN_DY[seg] + p.vz * ENGLISH, -ENGLISH_CLAMP, ENGLISH_CLAMP));
+    shake = Math.max(shake, 0.25); p.squash = 1;   // no hit stop: a plain Return flows straight on
+    sound(330 * Math.pow(2, Math.min(smashes, 24) / 6), 0.07, 'square', undefined, 0.1);   // pitch tells the Rally's speed
+    burst(ball.x, ball.z, 10, p.colour, 5);
+  } else if (kind === 'smash') {
+    const wound = p.wound || 1;
+    smashes += SMASH_GAIN[wound];
+    rallySpeed = Math.min(SERVE_DX + smashes * SMASH_STEP, MAX_DX);
+    speed = rallySpeed;
+    vz = leave(speed, 0);   // square to the face
+    ball.smash = true;
+    hitstop = SMASH_HITSTOP; shake = Math.max(shake, 0.4 + wound * 0.2); p.squash = 1 + wound * 0.3;
+    // a sharp crack on the contact itself, then a short boom under it: without the crack's attack the
+    // boom's low slide is heard as arriving after the hit
+    sound(1500, 0.045, 'square', 600, 0.14); noise(0.05, 0.32, 9000);
+    sound(170, 0.2, 'sawtooth', 60, 0.13); noise(0.16, 0.14, 2500);
+    burst(ball.x, ball.z, 15 + wound * 15, C('orange'), 7 + wound * 3);
+  } else {
+    speed = Math.max(SERVE_DX, incoming * MISHIT_FACTOR);
+    vz = leave(speed, 0);   // square to the face
+    ball.dull = true; p.give = 1;
+    noise(0.15, 0.22, 350); sound(150, 0.16, 'triangle', 70, 0.12);
+  }
+  if (staggered) staggerPaddle(p);
+  ball.vx = out * speed;
+  ball.vz = vz;
+  rallyLen++;
+  returns[me]++;
+  ripple(ball.x, ball.z, kind === 'smash' ? 2.2 : 1.2);
+}
+
+function miss(s) {
+  const loser = s < 0 ? 0 : 1, winner = 1 - loser;
+  const youLost = players === 1 && loser === 0;
+  phase = 'out'; phaseT = OUT_PAUSE;
+  if (rallyLen === 0) {
+    pts[winner] += ACE_BONUS;
+    pointsBoards[winner].pop = 1;
+    if (youLost) {
+      // Aced by the CPU: a slow, falling minor line with a low sawtooth growl under it.
+      noise(0.25, 0.2, 600);
+      [392, 330, 277, 220].forEach((f, i) => setTimeout(() => { sound(f, 0.16, 'square', f * 0.97, 0.08); sound(f / 2, 0.16, 'sawtooth', f / 2 * 0.95, 0.05); }, 100 + i * 140));
+    } else {
+      [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => sound(f, 0.12, 'square', f, 0.08), i * 70));
+    }
+  } else {
+    const won = POINTS_PER_RETURN * returns[winner], lost = POINTS_PER_RETURN / 2 * returns[loser];
+    pts[winner] += won; pts[loser] += lost;
+    if (won) pointsBoards[winner].pop = 1;
+    if (lost) pointsBoards[loser].pop = 0.6;
+    servesLeft = Math.max(0, servesLeft - 1);
+    noise(0.25, 0.2, 1200);
+    const notes = youLost ? [440, 370, 311, 262] : [392, 494, 587, 784];
+    notes.forEach((f, i) => setTimeout(() => sound(f, 0.1, 'square', f, 0.08), 120 + i * 80));
+  }
+  serveTo = s;
+  shake = Math.max(shake, 0.7);
+  burst(s * (HALF_W + 0.4), ball.z, 50, paddles[winner].colour, 10);
+  ball.smash = false;
+}
+
+function finish() {
+  const lw = pts[0] > pts[1];
+  const name = players === 1 ? (lw ? 'YOU WIN' : 'CPU WINS') : (lw ? 'CYAN WINS' : 'ORANGE WINS');
+  [523, 659, 784, 1047, 784, 1047].forEach((f, i) => setTimeout(() => { sound(f, 0.18, 'square', f, 0.08); sound(f / 2, 0.18, 'triangle', f / 2, 0.06); }, i * 130));
+  score = players === 1 ? pts[0] : 0;
+  endRound(players === 1 ? lw : true, { title: name, detail: `Points ${pts[0]} – ${pts[1]}${players === 1 ? '' : ' · best counts in 1 player'}` });
+}
+
+function screenInput(code) {
+  if (ACTIONS.mouse.includes(code)) { toggleMouse(); return true; }
+  const pick = ACTIONS.one.includes(code) ? 1 : ACTIONS.two.includes(code) ? 2 : ACTIONS.three.includes(code) ? 3 : 0;
+  if (pick) {
+    players = pick;
+    if (pick === 3) ctrl = ['player', 'cpu'];
+    startRound();
+    return true;
+  }
+  return false;
+}
+
+// ---------- juice (looks only) ----------
+let noticeTimer = null;
+function notice(text) {
+  const el = $('notice');
+  el.textContent = text;
+  el.classList.remove('go');
+  void el.offsetWidth;
+  el.classList.add('go');
+}
+
+function ripple(x, z, size) {
+  const ring = ripples.find(r => r.userData.age >= 1) ?? ripples[0];
+  ring.position.x = x; ring.position.z = z;
+  ring.userData.age = 0; ring.userData.size = size;
+}
+
+function burst(x, z, count, colour, power) {
+  const d = partData;
+  for (let k = 0; k < count; k++) {
+    const i = d.next; d.next = (d.next + 1) % d.n;
+    const a = random() * Math.PI * 2, v = power * (0.3 + random() * 0.7);
+    d.pos[i * 3] = x; d.pos[i * 3 + 1] = 0.45; d.pos[i * 3 + 2] = z;
+    d.vel[i * 3] = Math.cos(a) * v; d.vel[i * 3 + 1] = random() * power * 0.6; d.vel[i * 3 + 2] = Math.sin(a) * v;
+    d.life[i] = d.max[i] = 0.3 + random() * 0.5;
+    d.base[i].copy(colour);
+  }
+}
+
+function paintPoints(board, value, colour) {
+  const { ctx, canvas } = board;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.font = 'bold 200px ui-monospace, "JetBrainsMono Nerd Font", monospace';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = board.side < 0 ? 'right' : 'left';
+  ctx.fillStyle = '#' + colour.getHexString();
+  ctx.fillText(String(value), board.side < 0 ? canvas.width - 20 : 20, canvas.height / 2 + 10);
+  board.texture.needsUpdate = true;
+}
+
+const _fire = new THREE.Color(), _tmp = new THREE.Color();
+let clockT = 0;
+// The Playground's speed readout: the Ball's speed across the Court (what a Smash, a Mishit or the Rally
+// speed changes), as a multiple of the Serve's too, with a pop for every change.
+let shownSpeed = 0;
+// ---------- hitboxes (Playground, H): what the collision code uses, drawn over everything ----------
+// a Paddle's body: the capsule the side contacts and deflections test (turns with the Twist); its face: the
+// upright line a Return is made on (the face test ignores the Twist), its Smash and Mishit halves coloured
+// while turned; the Ball: its collision circle.
+let hitboxes, showHitboxes = false, ballBox;
+const HIT_RED = new THREE.Color(PALETTE.red), HIT_RED_DIM = new THREE.Color(PALETTE.red).lerp(new THREE.Color(PALETTE.background), 0.55);
+const GOAL_X = HALF_W + R * 2;   // past this the Ball's centre is a goal; the goal lines are drawn here
+const HIT_Y = 0.45;   // the height of the Paddles' and the Ball's centres, where the collisions are worked out
+function outline(points, colour) {
+  const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points),
+    new THREE.LineBasicMaterial({ color: colour, depthTest: false, transparent: true, opacity: 0.95 }));
+  line.renderOrder = 10;
+  return line;
+}
+function segment(a, b, colour) {
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]),
+    new THREE.LineBasicMaterial({ color: colour, depthTest: false, transparent: true, opacity: 0.95 }));
+  line.renderOrder = 10;
+  return line;
+}
+function buildHitboxes() {
+  hitboxes = new THREE.Group();
+  hitboxes.visible = false;
+  scene.add(hitboxes);
+  const capsule = [];
+  for (let i = 0; i <= 16; i++) { const a = Math.PI * i / 16; capsule.push(new THREE.Vector3(Math.cos(a) * CAPSULE_R, 0, CAPSULE_HALF + Math.sin(a) * CAPSULE_R)); }
+  for (let i = 0; i <= 16; i++) { const a = Math.PI + Math.PI * i / 16; capsule.push(new THREE.Vector3(Math.cos(a) * CAPSULE_R, 0, -CAPSULE_HALF + Math.sin(a) * CAPSULE_R)); }
+  for (const p of paddles) {
+    const body = outline(capsule, HIT_RED);
+    p.hitBody = body;
+    hitboxes.add(body);
+    // the face: ball centres within PH + R of the Paddle's centre make a Return when the Ball's edge crosses it
+    const x = -p.side * CAPSULE_R;
+    p.hitFace = [-1, 1].map(end => {
+      const line = segment(new THREE.Vector3(x, 0, 0), new THREE.Vector3(x, 0, end * (PH + R)), HIT_RED);
+      line.userData.end = end;
+      hitboxes.add(line);
+      return line;
+    });
+  }
+  const ring = [];
+  for (let i = 0; i < 32; i++) { const a = Math.PI * 2 * i / 32; ring.push(new THREE.Vector3(Math.cos(a) * R, 0, Math.sin(a) * R)); }
+  ballBox = outline(ring, HIT_RED);
+  hitboxes.add(ballBox);
+}
+function drawHitboxes() {
+  if (!hitboxes.visible) return;
+  paddles.forEach((p, i) => {
+    const on = ctrl[i] !== 'off';
+    p.hitBody.visible = on;
+    p.hitBody.position.set(p.side * PADDLE_X, HIT_Y, p.z);
+    p.hitBody.rotation.y = rotSim(p);
+    const smashZone = p.twist === 'twist' || p.twist === 'swing';
+    for (const face of p.hitFace) {
+      face.visible = on;
+      face.position.set(p.side * PADDLE_X, HIT_Y, p.z);
+      face.rotation.y = rotSim(p);   // the face turns with the Twist
+      // all red; while turned, the Smash half bright and the Mishit half dim
+      face.material.color.copy(!smashZone || face.userData.end === p.face ? HIT_RED : HIT_RED_DIM);
+      face.material.opacity = !smashZone ? 0.95 : face.userData.end === p.face ? 1 : 0.5;
+    }
+  });
+  ballBox.visible = ballMesh.visible;
+  ballBox.position.set(ball.x, HIT_Y, ball.z);
+}
+
+function drawSpeed() {
+  if (!PLAYGROUND()) return;
+  const speed = phase === 'rally' ? Math.abs(ball.vx) : 0;
+  if (speed > 0 && shownSpeed > 0 && Math.abs(speed - shownSpeed) > 0.01) {
+    const d = speed - shownSpeed, el = $('speed-delta');
+    el.textContent = (d > 0 ? '+' : '−') + Math.abs(d).toFixed(1);
+    el.style.color = d > 0 ? PALETTE.orange : PALETTE.blue;
+    el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+  }
+  shownSpeed = speed;
+  const look = ball.smash ? ' · SMASHED' : ball.dull ? ' · MISHIT' : '';
+  $('speed-value').textContent = phase === 'rally' ? `BALL ${speed.toFixed(1)}` : 'BALL —';
+  $('speed-detail').textContent = `×${(speed / SERVE_DX).toFixed(2)} the Serve · Rally ${rallySpeed.toFixed(1)} (+${fmtSteps(smashes)} step${smashes === 1 ? "" : "s"})`
+    + (rallySpeed >= STAGGER_DX - 0.01 ? ' · Smashes Stagger' : '') + look;
+}
+
+// each tag sits on the Net side of its Paddle, follows it, appears once the Paddle has formed, then fades
+const _tagPos = new THREE.Vector3();
+$('mouse-mode').textContent = mouseLabel().toLowerCase();
+function drawTags(dt, onTitle) {
+  const formedAt = INTRO_PADDLE_AT + INTRO_PADDLE_POP + INTRO_PADDLE_GROW * 0.5;
+  paddles.forEach((p, i) => {
+    const el = $(`tag${i}`);
+    if (state === 'playing') tagT[i] += dt;
+    const t = tagT[i] - formedAt;
+    const a = onTitle || ctrl[i] === 'off' || t < 0 ? 0 : t < 0.2 ? t / 0.2 : t < TAG_HOLD ? 1 : Math.max(0, 1 - (t - TAG_HOLD) / TAG_FADE);
+    el.style.opacity = a;
+    if (a <= 0) return;
+    el.textContent = tagText(i);
+    el.style.color = '#' + p.colour.getHexString();
+    _tagPos.set(p.side * (PADDLE_X - 2), 0.45, p.group.position.z).project(camera);
+    const rise = t > TAG_HOLD ? (t - TAG_HOLD) * 14 : 0;
+    el.style.transform = `translate(${(_tagPos.x + 1) / 2 * innerWidth}px, ${(1 - _tagPos.y) / 2 * innerHeight - rise}px) translate(-50%, -50%)`;
+  });
+}
+
+function draw(dt, alpha = 1) {
+  const lerp = (a, b) => a === undefined ? b : a + (b - a) * alpha;
+  drawSpeed();
+  drawHitboxes();
+  const live = state !== 'paused';
+  if (live) clockT += dt;
+  drawSky(live ? dt : 0);
+  // The title screen (and its help) shows an empty Court: no Paddles, score or Ball under the card
+  const onTitle = state === 'title' || (state === 'help' && _helpFrom === 'title');
+  paddles.forEach((p, i) => { p.group.visible = !onTitle && ctrl[i] !== 'off'; });
+  // Points and Rally length on the Court
+  for (let i = 0; i < 2; i++) {
+    const board = pointsBoards[i];
+    board.mesh.visible = !onTitle && !PLAYGROUND();
+    if (shown.pts[i] !== pts[i]) { shown.pts[i] = pts[i]; paintPoints(board, pts[i], paddles[i].colour.clone().lerp(C('background'), DARK ? 0.35 : 0.3)); }
+    if (live) board.pop = Math.max(0, board.pop - dt * 2);
+    board.mesh.scale.setScalar(1 + board.pop * 0.35 * Math.sin(Math.min(1, board.pop) * Math.PI));
+  }
+  // the goal lines hum: a fast flicker on a slow pulse
+  goalLines.forEach((line, i) => {
+    const hum = 0.85 + 0.1 * Math.sin(clockT * 3 + i * 2) + 0.05 * Math.sin(clockT * 47 + i * 5);
+    line.userData.glowMat.opacity = line.userData.base * hum;
+    line.userData.floorMat.opacity = line.userData.base * 0.35 * hum;
+  });
+  netDashes.forEach((dash, i) => {
+    const lit = i < rallyLen;
+    dash.material.emissiveIntensity = THREE.MathUtils.damp(dash.material.emissiveIntensity, lit ? (DARK ? 1.4 : 0.6) : 0, 10, dt);
+  });
+  serveDots.forEach((dot, i) => {
+    dot.visible = !onTitle && !PLAYGROUND();
+    const since = introT - (INTRO_DOT_AT + i * INTRO_DOT_GAP);   // into this dot's filling, in the opening
+    const filling = introT < INTRO_T;
+    const on = i < servesLeft && (!filling || since >= 0);
+    if (filling && !onTitle) dot.scale.setScalar(since < 0 ? 0.35 : 0.35 + 0.65 * easeOutBack(since / INTRO_DOT_POP));
+    else dot.scale.setScalar(THREE.MathUtils.damp(dot.scale.x, on ? 1 : 0.35, 8, dt));
+    dot.material.emissiveIntensity = on ? 0.5 + (filling && since >= 0 ? 2 * Math.max(0, 1 - since / 0.3) : 0) : 0;
+    dot.material.color.copy(on ? C('accent') : C('muted'));
+  });
+
+  drawTags(dt, onTitle);
+  document.body.style.cursor = state === 'playing' && mouseFor ? 'none' : '';
+  syncLock();
+
+  // Paddles
+  for (const p of paddles) {
+    const amount = twistNow(p);
+    const target = Math.sign(amount) * Math.atan(slopeAt(Math.abs(amount))) * 1.6;   // as rotSim, before the side's sign
+    // the Swing is followed closely, so its overshoot shows; the Twist's steps ease in
+    p.angle = THREE.MathUtils.damp(p.angle, target, p.twist === 'twist' ? 30 : 160, dt);
+    p.lean.rotation.y = (p.side < 0 ? -p.face : p.face) * p.angle;
+    if (live) { p.squash = Math.max(0, p.squash - dt * 5); p.give = Math.max(0, p.give - dt * 5); p.stagFlash = Math.max(0, p.stagFlash - dt); }
+    const sq = Math.min(1, p.squash);
+    // the opening: a ball as wide as the Paddle pops in, then stretches out from both ends into the Paddle
+    const pt = introT - INTRO_PADDLE_AT, pop = easeOutBack(pt / INTRO_PADDLE_POP), grow = easeOutBack((pt - INTRO_PADDLE_POP) / INTRO_PADDLE_GROW);
+    p.body.morphTargetInfluences[0] = 1 - grow;
+    p.lean.scale.setScalar(Math.max(0.001, pop));
+    p.lean.visible = pt > 0;
+    const glow = p.lean.children[1], ballLen = (PW + 1.4) / (PH * 2 + 1.4);
+    glow.scale.y = THREE.MathUtils.lerp(ballLen, 1, grow);
+    for (const mark of p.marks) { mark.scale.z = Math.max(0.001, grow); mark.position.z = mark.userData.end * PH * 0.4 * grow; mark.visible = grow > 0.05; }
+    p.body.scale.set(1 + sq * 0.35, 1 - sq * 0.12, 1 + sq * 0.35);
+    const tremble = p.twist === 'stagger' ? Math.sin(clockT * 90) * 0.08 : 0;
+    p.group.position.set(p.side * PADDLE_X + p.side * p.give * 0.3 + tremble, 0.45, lerp(p.pz, p.z));
+    p.body.material.emissive.copy(p.colour);
+    if (p.stagFlash > 0 && Math.floor(clockT * 25) % 2) p.body.material.emissive.copy(C('red'));
+    const turned = p.twist === 'twist' || p.twist === 'swing';   // the Smash zone is live
+    const swinging = turned || p.twist === 'settle';
+    // turned, the body dims so its lit stripe is not lost in the glow
+    p.body.userData.dim = THREE.MathUtils.damp(p.body.userData.dim ?? 0, swinging ? 1 : 0, 20, dt);
+    p.body.material.emissiveIntensity = ((DARK ? 0.055 : 0.015) + sq * 0.1) * (1 - p.body.userData.dim * 0.75);
+    // show the Backward half while turned: the Smash zone
+    for (const mark of p.marks) {
+      const hot = turned && mark.userData.end === p.face, cold = turned && !hot;
+      const m = mark.material;
+      m.userData.heat = THREE.MathUtils.damp(m.userData.heat ?? 0, hot ? 1 : cold ? -1 : 0, 20, dt);
+      const h = m.userData.heat;
+      m.color.copy(C('foreground')).lerp(C('yellow'), Math.max(0, h));
+      m.emissive.copy(m.color);
+      m.color.lerp(C('background'), Math.max(0, -h) * 0.8);   // the other half goes dark for contrast
+      m.emissive.copy(m.color);
+      m.emissiveIntensity = (DARK ? 0.8 : 0.2) + Math.max(0, h) * (DARK ? 0.9 : 0.6) - Math.max(0, -h) * (DARK ? 0.7 : 0.2);
+    }
+  }
+
+  // the Ball
+  const serving = phase === 'serve' && state === 'playing';
+  ballMesh.visible = !onTitle && phase !== 'out' && !(serving && Math.floor(clockT * 6) % 2 && phaseT < SERVE_PAUSE - 0.1);
+  ballMesh.position.set(lerp(ball.px, ball.x), 0.45, lerp(ball.pz, ball.z));
+  if (ball.smash) {
+    _fire.copy(C('orange')).lerp(C('yellow'), (Math.sin(clockT * 60) + 1) / 2);
+    ballMesh.material.color.copy(_fire); ballMesh.material.emissive.copy(_fire);
+    ballMesh.material.emissiveIntensity = DARK ? 1.6 : 0.5;
+    ballMesh.scale.setScalar(1.15 + Math.sin(clockT * 50) * 0.08);
+    if (live && state === 'playing') {
+      const d = partData;
+      for (let k = 0; k < 3; k++) {
+        const i = d.next; d.next = (d.next + 1) % d.n;
+        d.pos[i * 3] = ball.x + (random() - 0.5) * 0.4; d.pos[i * 3 + 1] = 0.45 + (random() - 0.5) * 0.4; d.pos[i * 3 + 2] = ball.z + (random() - 0.5) * 0.4;
+        d.vel[i * 3] = -ball.vx * 0.05 + (random() - 0.5); d.vel[i * 3 + 1] = 1 + random() * 2; d.vel[i * 3 + 2] = -ball.vz * 0.05 + (random() - 0.5);
+        d.life[i] = d.max[i] = 0.25 + random() * 0.25;
+        d.base[i].copy(random() < 0.5 ? C('orange') : C('yellow'));
+      }
+    }
+  } else {
+    const base = ball.dull ? C('muted') : C('foreground');
+    ballMesh.material.color.copy(base); ballMesh.material.emissive.copy(base);
+    ballMesh.material.emissiveIntensity = ball.dull ? 0.2 : (DARK ? 0.9 : 0.25);
+    ballMesh.scale.setScalar(1);
+  }
+  if (introT < INTRO_T) {   // the opening: the Ball arrives last, popping in at the serve spot
+    const bt = introT - INTRO_BALL_AT;
+    ballMesh.visible = ballMesh.visible && bt > 0;
+    ballMesh.scale.setScalar(Math.max(0.001, easeOutBack(bt / INTRO_BALL_POP)) * ballMesh.scale.x);
+  }
+  if (ballHalo) {
+    ballHalo.visible = glowOn && ballMesh.visible && !ball.dull;
+    ballHalo.position.copy(ballMesh.position);
+    ballHalo.material.color.copy(ballMesh.material.color);
+    ballHalo.scale.setScalar(ball.smash ? 3.2 * ballMesh.scale.x : 2.2 * ballMesh.scale.x);
+  }
+  if (live && phase === 'rally') { trail.unshift([ball.x, ball.z]); trail.length = Math.min(trail.length, 14); }
+  if (phase !== 'rally') trail.length = 0;
+  ghosts.forEach((g, i) => {
+    const h = trail[(i + 1) * 2];
+    g.visible = trailOn && !!h && ballMesh.visible;
+    if (h) { g.position.set(h[0], 0.45, h[1]); g.scale.setScalar(0.85 - i * 0.1); }
+    g.material.color.copy(ball.smash ? C('orange') : ball.dull ? C('muted') : C('foreground'));
+    g.material.opacity = (0.35 - i * 0.05) * Math.min(1, Math.hypot(ball.vx, ball.vz) / 20);
+  });
+
+  // ripples, sparks, dust
+  for (const ring of ripples) {
+    if (live) ring.userData.age = Math.min(1, ring.userData.age + dt * 3);
+    const a = ring.userData.age;
+    ring.scale.setScalar(0.5 + a * ring.userData.size * 2.5 || 0.001);
+    ring.material.opacity = a < 1 ? (1 - a) * 0.8 : 0;
+  }
+  const d = partData;
+  if (live) for (let i = 0; i < d.n; i++) {
+    if (d.life[i] <= 0) { d.pos[i * 3 + 1] = -50; continue; }
+    d.life[i] -= dt;
+    d.vel[i * 3 + 1] -= 9 * dt;
+    for (let k = 0; k < 3; k++) d.pos[i * 3 + k] += d.vel[i * 3 + k] * dt;
+    if (d.pos[i * 3 + 1] < 0.05) { d.pos[i * 3 + 1] = 0.05; d.vel[i * 3 + 1] *= -0.4; }
+    const f = Math.max(0, d.life[i] / d.max[i]);
+    _tmp.copy(d.base[i]).multiplyScalar(DARK ? f * 1.2 : 1);
+    d.col[i * 3] = _tmp.r; d.col[i * 3 + 1] = _tmp.g; d.col[i * 3 + 2] = _tmp.b;
+    if (!DARK && f < 0.05) d.pos[i * 3 + 1] = -50;
+  }
+  parts.geometry.attributes.position.needsUpdate = true;
+  parts.geometry.attributes.color.needsUpdate = true;
+  if (live) {
+    const dp = dust.geometry.attributes.position.array;
+    for (let i = 0; i < dp.length; i += 3) { dp[i] += dt * 0.3; dp[i + 1] += Math.sin(clockT + i) * dt * 0.05; if (dp[i] > HALF_W) dp[i] = -HALF_W; }
+    dust.geometry.attributes.position.needsUpdate = true;
+  }
+  // the Backdrop steps only while the Ball is in play, faster with each Smash; gone on the end screens
+  // it flows only while the Ball is in play, easing faster with each Smash and settling during a Serve
+  const every = BACKDROP_EVERY[smashes >= 3 ? 2 : smashes >= 1 ? 1 : 0];
+  if (state !== 'paused') {
+    backdropRate = THREE.MathUtils.damp(backdropRate, state === 'playing' && phase === 'rally' ? 1 / every : 0, 2.5, dt);
+    backdropFrame = (backdropFrame + backdropRate * dt) % 8;
+    backdropIn = Math.min(1, backdropIn + dt * 1.2);
+  }
+  const u = backdrop.material.uniforms;
+  u.stage.value = backdropStage; u.frame.value = backdropFrame;
+  backdrop.userData.fade = THREE.MathUtils.damp(backdrop.userData.fade ?? 1, state === 'over' || state === 'won' ? 0 : 1, 4, dt);
+  u.fade.value = backdrop.userData.fade * backdropIn * backdropIn;
+}
+
+// =============================================================================
+// THE FRAME, PART TWO: screens, rounds and the loop. Keep it.
+// =============================================================================
+$('best').textContent = best === null ? '—' : formatScore(best);
+
+function show(next) {
+  state = next;
+  for (const id of ['title', 'paused', 'over', 'help']) $(id).classList.toggle('show', id === next || (id === 'over' && next === 'won'));
+}
+
+function startRound() {
+  reset();
+  _stepPressed.clear();               // the key that started the round is not its first move
+  _stepClicks.clear();
+  show('playing');
+  sound(440, 0.12, 'square', 880);
+}
+
+function endRound(won, { title, detail } = {}) {
+  if (state !== 'playing') return;
+  // A first round that scored nothing sets no best worth cheering.
+  const isBest = BEST_IS === 'lower' ? won && (best === null || score < best) : score > (best ?? 0);
+  if (isBest) { best = score; saved.set('best', best); $('best').textContent = formatScore(best); }
+  $('over-title').textContent = title ?? (won ? 'YOU WIN' : 'GAME OVER');
+  $('over-detail').textContent = detail ?? `Score ${formatScore(score)}`;
+  $('over-best').textContent = isBest ? 'New best!' : '';
+  show(won ? 'won' : 'over');
+}
+
+for (const line of document.querySelectorAll('.leave')) line.hidden = history.length <= 1;
+
+// The loop: keys → fixed-step simulation → draw → render. Game rules never run in draw.
+const STEP = 1 / 120, _clock = new THREE.Clock();
+let _accumulator = 0;
+
+function frame() {
+  const dt = Math.min(_clock.getDelta(), 0.1);       // a hidden window must not leap ahead
+
+  if (wasPressed('mute')) { _muted = !_muted; saved.set('muted', _muted); notice(_muted ? 'SOUND OFF' : 'SOUND ON'); }
+  if (wasPressed('glow')) { glowOn = !glowOn; saved.set('glow', glowOn); notice(glowOn ? 'GLOW ON' : 'GLOW OFF'); }
+  if (wasPressed('trail')) { trailOn = !trailOn; saved.set('trail', trailOn); notice(trailOn ? 'TRAIL ON' : 'TRAIL OFF'); }
+  if (state === 'help') {
+    if (_pressed.size) show(_helpFrom);
+  } else if (wasPressed('help') && state !== 'playing') {
+    _helpFrom = state;
+    show('help');
+  } else if ((state === 'title' || state === 'over' || state === 'won') && wasPressed('pause') && history.length > 1) {
+    history.back();                                      // back to Game Vibes, which opened the game
+  } else if (state === 'title' || state === 'over' || state === 'won') {
+    const kept = typeof screenInput === 'function' && [..._pressed].some(code => screenInput(code));
+    if (!kept && state !== 'title' && (wasPressed('action') || wasClicked(0))) startRound();   // the title starts only on 1, 2 or 3
+  } else if (state === 'paused') {
+    if (wasPressed('pause')) show('playing');
+    else if (wasPressed('leave') && history.length > 1) history.back();   // back to Game Vibes, mid-round
+    else if (wasPressed('title')) toTitle();                               // back to the title screen
+  } else if (wasPressed('pause')) {
+    show('paused');
+  } else {
+    _accumulator += dt;
+    for (let steps = 0; _accumulator >= STEP && steps < 12 && state === 'playing'; steps++) {
+      _inStep = true;
+      update(STEP);
+      _inStep = false;
+      _stepPressed.clear();
+      _stepClicks.clear();
+      _accumulator -= STEP;
+    }
+  }
+  if (state !== 'playing') { _accumulator = 0; _stepPressed.clear(); _stepClicks.clear(); }
+  _pressed.clear();
+  _clicks.clear();
+
+  if (typeof draw === 'function') draw(dt, _accumulator / STEP);
+  $('score').textContent = formatScore(score);
+  shake = Math.max(0, shake - dt);
+  const shakeX = (Math.random() - 0.5) * shake, shakeY = (Math.random() - 0.5) * shake;
+  camera.position.x += shakeX;
+  camera.position.y += shakeY;
+  scene.traverse(o => { if (o.userData.glow) o.visible = glowOn; });
+  if (composer) composer.render(); else renderer.render(scene, camera);
+  camera.position.x -= shakeX;
+  camera.position.y -= shakeY;
+}
+
+build();
+if (typeof resized === 'function') resized();
+reset();
+renderer.setAnimationLoop(frame);
+</script>
+</body>
+</html>
