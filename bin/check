@@ -3,4 +3,4 @@
 set -e
 cd "$(dirname "$0")/.."
 for f in src/*.js; do node --check "$f"; done
-node --test --test-reporter=dot test/
+node --test --test-reporter=dot test/*.test.js

@@ -15,7 +15,7 @@ How code is written in `src/`, `test/` and `index.html`. Each rule's reason is i
 
 ## Headless files and outcomes
 
-- A **headless** file touches no THREE, DOM, sound or storage. It ends by exporting its names when `module` exists, and has a test in `test/`, run with `node --test test/` (ADR-0010).
+- A **headless** file touches no THREE, DOM, sound or storage. It ends by exporting its names when `module` exists, and has a test in `test/`, run by `bin/check` (ADR-0010).
 - The game's rules (the Rally, the Match, the Adaptive CPU) live in headless files. A rule returns an **outcome**: a plain object saying what happened. Its caller plays the sound and the juice from the outcome.
 
 ## Comments
