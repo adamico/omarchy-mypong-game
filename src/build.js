@@ -286,7 +286,7 @@ function build() {
   scene.add(parts);
 
   const D = 70, dp = new Float32Array(D * 3);
-  for (let i = 0; i < D; i++) { dp[i * 3] = (random() - 0.5) * HALF_W * 2; dp[i * 3 + 1] = FLOOR_Y + 0.08 + random() * 0.9; dp[i * 3 + 2] = (random() - 0.5) * HALF_H * 2; }
+  for (let i = 0; i < D; i++) { dp[i * 3] = (Math.random() - 0.5) * HALF_W * 2; dp[i * 3 + 1] = FLOOR_Y + 0.08 + Math.random() * 0.9; dp[i * 3 + 2] = (Math.random() - 0.5) * HALF_H * 2; }
   const dg = new THREE.BufferGeometry();
   dg.setAttribute('position', new THREE.BufferAttribute(dp, 3));
   dust = new THREE.Points(dg, new THREE.PointsMaterial({ size: 0.09, color: PALETTE.foreground, transparent: true, opacity: DARK ? 0.35 : 0.25, depthWrite: false }));

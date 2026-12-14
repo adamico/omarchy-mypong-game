@@ -19,10 +19,10 @@ function burst(x, z, count, colour, power) {
   const d = partData;
   for (let k = 0; k < count; k++) {
     const i = d.next; d.next = (d.next + 1) % d.n;
-    const a = random() * Math.PI * 2, v = power * (0.3 + random() * 0.7);
+    const a = Math.random() * Math.PI * 2, v = power * (0.3 + Math.random() * 0.7);
     d.pos[i * 3] = x; d.pos[i * 3 + 1] = 0.45; d.pos[i * 3 + 2] = z;
-    d.vel[i * 3] = Math.cos(a) * v; d.vel[i * 3 + 1] = random() * power * 0.6; d.vel[i * 3 + 2] = Math.sin(a) * v;
-    d.life[i] = d.max[i] = 0.3 + random() * 0.5;
+    d.vel[i * 3] = Math.cos(a) * v; d.vel[i * 3 + 1] = Math.random() * power * 0.6; d.vel[i * 3 + 2] = Math.sin(a) * v;
+    d.life[i] = d.max[i] = 0.3 + Math.random() * 0.5;
     d.base[i].copy(colour);
   }
 }
@@ -235,10 +235,10 @@ function draw(dt, alpha = 1) {
       const d = partData;
       for (let k = 0; k < 5; k++) {
         const i = d.next; d.next = (d.next + 1) % d.n;
-        d.pos[i * 3] = ball.x + (random() - 0.5) * 0.4; d.pos[i * 3 + 1] = 0.45 + (random() - 0.5) * 0.4; d.pos[i * 3 + 2] = ball.z + (random() - 0.5) * 0.4;
-        d.vel[i * 3] = -ball.vx * 0.05 + (random() - 0.5); d.vel[i * 3 + 1] = 1 + random() * 2; d.vel[i * 3 + 2] = -ball.vz * 0.05 + (random() - 0.5);
-        d.life[i] = d.max[i] = 0.25 + random() * 0.25;
-        d.base[i].copy(random() < 0.5 ? C('orange') : C('yellow'));
+        d.pos[i * 3] = ball.x + (Math.random() - 0.5) * 0.4; d.pos[i * 3 + 1] = 0.45 + (Math.random() - 0.5) * 0.4; d.pos[i * 3 + 2] = ball.z + (Math.random() - 0.5) * 0.4;
+        d.vel[i * 3] = -ball.vx * 0.05 + (Math.random() - 0.5); d.vel[i * 3 + 1] = 1 + Math.random() * 2; d.vel[i * 3 + 2] = -ball.vz * 0.05 + (Math.random() - 0.5);
+        d.life[i] = d.max[i] = 0.25 + Math.random() * 0.25;
+        d.base[i].copy(Math.random() < 0.5 ? C('orange') : C('yellow'));
       }
     }
   } else {

@@ -145,7 +145,9 @@ function paddleUpdate(p, dt) {
 
 // One rules step. It first keeps where things were, so draw() can blend towards the new spot by how far the
 // frame is into the next step: motion is smooth at any refresh rate instead of jumping 0, 1 or 2 steps a frame.
+// It advances rulesT, the rules' own clock, so nothing in the rules reads the drawing's clockT.
 function update(dt) {
+  rulesT += dt;
   ball.px = ball.x; ball.pz = ball.z;
   for (const p of paddles) p.pz = p.z;
   if (wasPressed('mouse')) toggleMouse();
@@ -290,8 +292,8 @@ function sideContact(p) {
       p.lastTouch = 'side';
       if (rally.sideTouch(p.side < 0 ? 0 : 1).staggers) staggerPaddle(p);
     }
-    if (clockT - (p.lastSide ?? -1) > 0.1) {
-      p.lastSide = clockT;
+    if (rulesT - (p.lastSide ?? -1) > 0.1) {
+      p.lastSide = rulesT;
       noise(0.05, 0.16, 1400); sound(260, 0.04, 'triangle', 200, 0.08);
       ripple(ball.x - nx * R, ball.z - nz * R, 0.6);
       p.squash = Math.max(p.squash, 0.5);

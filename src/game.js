@@ -56,6 +56,7 @@ const ATTRACT = () => players === 0;
 // The rules step, in a round someone plays or in Attract mode.
 const inPlay = () => state === 'playing' || state === 'attract';
 const CTRL_NEXT = { player: 'cpu', cpu: 'off', off: 'player' };
+let rulesT = 0;
 let paddles, ball, match = null, rally = newRally(), serveTo = -1;
 const BACKDROP_STAGES = 4;
 const BACKDROP_EVERY = [0.32, 0.16, 0.08];
