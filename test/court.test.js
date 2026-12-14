@@ -4,7 +4,6 @@ const assert = require('node:assert/strict');
 
 Object.assign(globalThis, require('../src/court.js'), require('../src/stroke.js'), require('../src/rally.js'),
   require('../src/paddle.js'));
-const { newCourt, GOAL_X } = require('../src/court.js');
 
 const DT = 1 / 120, LEFT = -1, RIGHT = 1;
 
@@ -26,7 +25,7 @@ test('a Ball past the edge of the Court is reported as left on that side, and no
   const ball = { x: 10, z: 8, vx: 20, vz: 0 };
   const events = run(court, ball, paddles, 1, evs => evs.length > 0);
   assert.deepEqual(events, [{ type: 'left', side: RIGHT }]);
-  assert.ok(ball.x > GOAL_X);
+  assert.ok(ball.x > EDGE_X);
 });
 
 // Winds `paddle` up `wound` Twist steps with its face turned down, lets go, and steps `swingSteps` into the Swing.
@@ -152,4 +151,17 @@ test('with end Walls the Ball bounces back at the Rally\'s speed instead of leav
   assert.deepEqual(events.map(e => [e.type, e.side]), [['endWall', RIGHT]]);
   assert.equal(ball.vx, -rally.speed);
   assert.ok(ball.x <= HALF_W - R);
+});
+
+test('a Plain Return of a fast Smash Staggers the Paddle that made it, which the step reports after the Return', () => {
+  for (const side of [LEFT, RIGHT]) {
+    const { rally, court, paddles } = setUp();
+    const paddle = paddles[side < 0 ? 0 : 1];
+    rally.setSteps(2);
+    rally.faceReturn({ player: side < 0 ? 1 : 0, at: 0.5, swinging: true, face: 1, wound: 2 });
+    assert.ok(rally.staggers);
+    const events = court.step(ballAtFace(paddle, 0), paddles, DT);
+    assert.deepEqual(events.map(e => [e.type, e.kind, e.paddle === paddle]), [['return', 'plain', true], ['stagger', undefined, true]]);
+    assert.ok(paddle.stroke.staggered);
+  }
 });

@@ -80,8 +80,9 @@ function newPaddle(side) {
       prevZ = z; prevRot = this.rot();
     },
 
-    // Locks the Paddle upright and still for `duration` seconds, whatever its Stroke was doing.
-    stagger(duration) {
+    // Locks the Paddle upright and still for `duration` seconds, STAGGER_T unless given, whatever its Stroke was
+    // doing.
+    stagger(duration = STAGGER_T) {
       stroke.stagger(duration); vz = 0;
     },
 

@@ -235,7 +235,7 @@ function build() {
     floorGlow.position.y = 0.004 - 0.08;
     floorGlow.userData.glow = true;
     line.add(floorGlow);
-    line.position.set(p.side * GOAL_X, FLOOR_Y + 0.08, 0);
+    line.position.set(p.side * EDGE_X, FLOOR_Y + 0.08, 0);
     line.userData = { glowMat, floorMat: floorGlow.material, base: glowMat.opacity };
     scene.add(line);
     goalLines.push(line);

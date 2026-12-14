@@ -4,7 +4,7 @@ const HALF_W = 16, HALF_H = 9.6, R = 0.4, PH = 2.1, PW = 0.8;
 const PADDLE_X = 14, FACE = PADDLE_X - PW / 2;
 const PADDLE_SPEED = 15, PADDLE_ACCEL = 190;
 const PADDLE_MAX_Z = HALF_H - PH;
-const GOAL_X = HALF_W + R * 2;
+const EDGE_X = HALF_W + R * 2, BALL_TOP = -HALF_H + R, BALL_BOTTOM = HALF_H - R;
 const CAPSULE_HALF = PH - PW / 2, CAPSULE_R = PW / 2;
 const COURT_SIDE_PUSH = 0.35;
 const courtClamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -34,9 +34,8 @@ function newCourt(rally, { endWalls = false } = {}) {
     if (dist >= reach) return;
     if (dist < 1e-6) { nx = -s; nz = 0; } else { nx /= dist; nz /= dist; }
     ball.x += nx * (reach - dist); ball.z += nz * (reach - dist);
-    const top = -HALF_H + R, bottom = HALF_H - R;
-    if (ball.z < top || ball.z > bottom) {
-      ball.z = courtClamp(ball.z, top, bottom);
+    if (ball.z < BALL_TOP || ball.z > BALL_BOTTOM) {
+      ball.z = courtClamp(ball.z, BALL_TOP, BALL_BOTTOM);
       nx = Math.sign(ball.x - px) || -s; nz = 0;
       ball.x = px + nx * reach;
     }
@@ -102,7 +101,7 @@ function newCourt(rally, { endWalls = false } = {}) {
 
   // Staggers p, as a Return or a Side touch of a fast enough Ball does.
   function courtStagger(p, events) {
-    p.stagger(STAGGER_T);
+    p.stagger();
     events.push({ type: 'stagger', paddle: p });
   }
 
@@ -114,10 +113,9 @@ function newCourt(rally, { endWalls = false } = {}) {
       for (const p of touching) if (!paddlesInPlay.includes(p)) touching.delete(p);
       ball.x += ball.vx * dt;
       ball.z += ball.vz * dt;
-      const top = -HALF_H + R, bottom = HALF_H - R;
-      if (ball.z < top || ball.z > bottom) {
-        const s = ball.z < top ? -1 : 1;
-        ball.z = 2 * (s < 0 ? top : bottom) - ball.z;
+      if (ball.z < BALL_TOP || ball.z > BALL_BOTTOM) {
+        const s = ball.z < BALL_TOP ? -1 : 1;
+        ball.z = 2 * (s < 0 ? BALL_TOP : BALL_BOTTOM) - ball.z;
         ball.vz = -s * Math.abs(ball.vz);
         events.push({ type: 'wall', x: ball.x, z: s * HALF_H });
       }
@@ -131,11 +129,11 @@ function newCourt(rally, { endWalls = false } = {}) {
         else if (ball.x > HALF_W - R) courtEndWall(ball, 1, events);
         return events;
       }
-      if (ball.x < -GOAL_X) events.push({ type: 'left', side: -1 });
-      else if (ball.x > GOAL_X) events.push({ type: 'left', side: 1 });
+      if (ball.x < -EDGE_X) events.push({ type: 'left', side: -1 });
+      else if (ball.x > EDGE_X) events.push({ type: 'left', side: 1 });
       return events;
     },
   };
 }
 
-if (typeof module !== 'undefined') module.exports = { HALF_W, HALF_H, R, PH, PW, PADDLE_X, FACE, PADDLE_SPEED, PADDLE_ACCEL, PADDLE_MAX_Z, GOAL_X, CAPSULE_R, newCourt };
+if (typeof module !== 'undefined') module.exports = { HALF_W, HALF_H, R, PH, PW, PADDLE_X, FACE, PADDLE_SPEED, PADDLE_ACCEL, PADDLE_MAX_Z, EDGE_X, CAPSULE_R, newCourt };
