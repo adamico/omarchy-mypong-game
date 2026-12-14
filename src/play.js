@@ -6,8 +6,7 @@ function reset() {
   backdropStage = -1;
   rally = newRally();
   serveTo = -1;
-  for (const p of paddles) { Object.assign(p, { z: 0, vz: 0, dir: 0, fire: false, squash: 0, give: 0, stagFlash: 0 }); p.stroke.reset(); }
-  for (const p of paddles) cpuReset(p);
+  for (const p of paddles) releasePaddle(p, true);
   ball = { x: 0, z: 0, vx: 0, vz: 0 };
   hitstop = 0;
   trail = [];
@@ -21,18 +20,29 @@ function reset() {
   showMode();
 }
 
+// A Paddle let go of, as a Match starts (`toMiddle`) or a Playground side changes hands: the Paddle stopped with
+// no Stroke left over, its input and its view's juice cleared, and the guests the Court and the CPU opponent keep
+// on it (paddle.js) forgotten.
+function releasePaddle(p, toMiddle) {
+  if (toMiddle) p.reset(); else p.release();
+  inputs[sideIndex(p)] = newInput();
+  Object.assign(viewOf(p), { squash: 0, give: 0, stagFlash: 0, knockAt: -1 });
+  p.touching = false;
+  cpuReset(p);
+}
+
 function showMode() {
   const pg = PLAYGROUND();
   $('attract-levels').classList.toggle('show', ATTRACT());
   if (ATTRACT()) paddles.forEach((p, i) => {
     const el = $(`attract-level${i}`);
     el.textContent = cpuLevelText(p);
-    el.style.color = '#' + p.colour.getHexString();
+    el.style.color = '#' + paddleViews[i].colour.getHexString();
   });
   $('mode').textContent = ATTRACT() ? 'ATTRACT MODE' : players === 1 ? `CPU ${cpuLabel()}` : players !== 3 ? ''
     : `PLAYGROUND · CYAN ${ctrl[0].toUpperCase()} · ORANGE ${ctrl[1].toUpperCase()} · CPU ${cpuLabel()}`;
   $('pg').textContent = pg ? '1 / 2 switch a side (player, CPU, empty) · D CPU level · R serve again · − + Rally speed · H hitboxes · X back to the title' : '';
-  paddles.forEach((p, i) => { p.group.visible = ctrl[i] !== 'off'; });
+  paddleViews.forEach((view, i) => { view.group.visible = ctrl[i] !== 'off'; });
   for (const dot of serveDots) dot.visible = !pg;
   for (const wall of endWalls) wall.visible = pg;
   for (const line of goalLines) line.visible = !pg;
@@ -65,57 +75,43 @@ function launch() {
   sound(660, 0.08, 'square', 990, 0.08);
 }
 
-// Reads each player's keys and mouse into their Paddle: a lone player takes both sets of keys, two players
+// Reads each player's keys and mouse into their side's input: a lone player takes both sets of keys, two players
 // split them (W S + Space, the arrows + Enter). A CPU opponent sets its own, and keeps Fire held across steps.
 function readInput() {
   const solo = ctrl.filter(c => c === 'player').length === 1;
   paddles.forEach((p, i) => {
-    if (ctrl[i] === 'cpu') return cpuThink(p);
-    p.dir = 0; p.fire = false;
+    const input = inputs[i];
+    if (ctrl[i] === 'cpu') return cpuThink(p, input);
+    input.dir = 0; input.fire = false; input.aim = undefined;
     if (ctrl[i] !== 'player') return;
     const left = solo || i === 0, right = solo || i === 1;
-    p.dir = ((left && isHeld('s')) || (right && isHeld('adown')) ? 1 : 0) - ((left && isHeld('w')) || (right && isHeld('aup')) ? 1 : 0);
-    p.fire = (left && isHeld('fire1')) || (right && isHeld('fire2'));
-    p.aim = undefined;
+    input.dir = ((left && isHeld('s')) || (right && isHeld('adown')) ? 1 : 0) - ((left && isHeld('w')) || (right && isHeld('aup')) ? 1 : 0);
+    input.fire = (left && isHeld('fire1')) || (right && isHeld('fire2'));
     if (mouseFor && playerNumber(i) === mouseFor) {
-      p.fire ||= mouseHeld;
-      if (p.dir) mouseLive = false;
+      input.fire ||= mouseHeld;
+      if (input.dir) mouseLive = false;
       else if (locked()) {
-        const moved = lockZ - (p.lastAim ?? lockZ);
-        p.dir = Math.abs(moved) > 0.03 ? Math.sign(moved) : 0;
-        p.aim = p.lastAim = lockZ;
+        const moved = lockZ - (input.lastAim ?? lockZ);
+        input.dir = Math.abs(moved) > 0.03 ? Math.sign(moved) : 0;
+        input.aim = input.lastAim = lockZ;
       } else if (mouseLive) {
         const hit = pickPlane(0.45);
         if (hit) {
-          const aim = THREE.MathUtils.clamp(hit.z, -PADDLE_MAX_Z, PADDLE_MAX_Z), moved = aim - (p.lastAim ?? aim);
-          p.dir = Math.abs(moved) > 0.03 ? Math.sign(moved) : 0;
-          p.aim = p.lastAim = aim;
+          const aim = THREE.MathUtils.clamp(hit.z, -PADDLE_MAX_Z, PADDLE_MAX_Z), moved = aim - (input.lastAim ?? aim);
+          input.dir = Math.abs(moved) > 0.03 ? Math.sign(moved) : 0;
+          input.aim = input.lastAim = aim;
         }
       }
     }
   });
 }
 
-// A Paddle's step: its Stroke (stroke.js) first, with the Sound effects it reports, then, only if it was and still
-// is upright, its movement along its end of the Court.
+// A Paddle's step (paddle.js), with the Sound effects its Stroke reports.
 function paddleUpdate(p, dt) {
-  const wasUpright = p.stroke.upright;
-  const { began, stepped, swung } = p.stroke.step(p.fire, p.dir, dt);
+  const { began, stepped, swung } = p.step(inputOf(p), dt);
   if (began) sound(170, 0.06, 'sawtooth', 240, 0.05);
   if (stepped) sound(170 + stepped * 40, 0.04, 'sawtooth', 240 + stepped * 40, 0.04);
   if (swung) noise(0.08, 0.08, 4000);
-  if (!wasUpright || !p.stroke.upright) { p.vz = 0; return; }
-  if (p.aim !== undefined) {
-    const move = p.aim - p.z;
-    p.z += move; p.vz = move / dt;
-    return;
-  }
-  if (!p.dir || Math.sign(p.vz) !== p.dir) p.vz = 0;
-  const top = PADDLE_SPEED * (p.hustle ?? 1);
-  if (p.dir) p.vz = THREE.MathUtils.clamp(p.vz + p.dir * PADDLE_ACCEL * dt, -top, top);
-  const z = THREE.MathUtils.clamp(p.z + p.vz * dt, -PADDLE_MAX_Z, PADDLE_MAX_Z);
-  if (z !== p.z + p.vz * dt) p.vz = 0;
-  p.z = z;
 }
 
 // One rules step. It first keeps where things were, so draw() can blend towards the new spot by how far the
@@ -124,14 +120,13 @@ function paddleUpdate(p, dt) {
 function update(dt) {
   rulesT += dt;
   ball.px = ball.x; ball.pz = ball.z;
-  for (const p of paddles) p.pz = p.z;
+  for (const p of paddles) p.hold();
   if (wasPressed('mouse')) toggleMouse();
   if (PLAYGROUND() && playgroundKeys()) return;
   if (hitstop > 0) { hitstop -= dt; return; }
   cpuTick(dt);
   if (introT < INTRO_T) introStep(dt);
   readInput();
-  for (const p of paddles) { p.prevRot = rotSim(p); p.prevZ = p.z; }
   const formed = introT >= INTRO_PADDLE_AT + INTRO_PADDLE_POP + INTRO_PADDLE_GROW;
   paddles.forEach((p, i) => { if (ctrl[i] !== 'off' && formed) paddleUpdate(p, dt); });
   if (phase === 'serve') {
@@ -164,7 +159,7 @@ function introStep(dt) {
   if (crossed(INTRO_PADDLE_AT)) sound(180, 0.12, 'triangle', 360, 0.12);
   if (crossed(INTRO_PADDLE_AT + INTRO_PADDLE_POP)) {
     sound(240, 0.3, 'sawtooth', 620, 0.05);
-    paddles.forEach((p, i) => { if (ctrl[i] !== 'off') burst(p.side * PADDLE_X, p.z, 10, p.colour, 3); });
+    paddles.forEach((p, i) => { if (ctrl[i] !== 'off') burst(p.side * PADDLE_X, p.z, 10, paddleViews[i].colour, 3); });
   }
   if (crossed(INTRO_BALL_AT)) { sound(880, 0.1, 'sine', 1320, 0.12); ripple(ball.x, ball.z, 0.8); }
 }
@@ -187,10 +182,7 @@ function toTitle() {
 function playgroundKeys() {
   for (const [i, action] of [[0, 'one'], [1, 'two']]) if (wasPressed(action)) {
     ctrl[i] = CTRL_NEXT[ctrl[i]];
-    const p = paddles[i];
-    Object.assign(p, { dir: 0, vz: 0, fire: false });
-    p.stroke.reset();
-    cpuReset(p);
+    releasePaddle(paddles[i], false);
     notice(`${i ? 'ORANGE' : 'CYAN'}: ${ctrl[i].toUpperCase()}`);
     tagT[i] = INTRO_T;
     showMode();
@@ -231,8 +223,8 @@ const SIDE_PUSH = 0.35;
 // the Court or pushed through a Wall. Its knock sounds at most every 0.1 s.
 function sideContact(p) {
   const s = p.side, px = s * PADDLE_X;
-  const rot = rotSim(p), ax = Math.sin(rot), az = Math.cos(rot);
-  const [lx, lz] = toPaddle(p, ball.x, ball.z, p.z, rot);
+  const rot = p.rot(), ax = Math.sin(rot), az = Math.cos(rot);
+  const [lx, lz] = p.toLocal(ball.x, ball.z);
   if (ball.vx * s > 0 && lx * s < -PW / 2 - R * 0.25 && Math.abs(lz) <= PH + R) return;
   const along = THREE.MathUtils.clamp((ball.x - px) * ax + (ball.z - p.z) * az, -CAPSULE_HALF, CAPSULE_HALF);
   let nx = ball.x - (px + ax * along), nz = ball.z - (p.z + az * along);
@@ -268,11 +260,12 @@ function sideContact(p) {
       p.lastTouch = 'side';
       if (rally.sideTouch(p.side < 0 ? 0 : 1).staggers) staggerPaddle(p);
     }
-    if (rulesT - (p.lastSide ?? -1) > 0.1) {
-      p.lastSide = rulesT;
+    const view = viewOf(p);
+    if (rulesT - view.knockAt > 0.1) {
+      view.knockAt = rulesT;
       noise(0.05, 0.16, 1400); sound(260, 0.04, 'triangle', 200, 0.08);
       ripple(ball.x - nx * R, ball.z - nz * R, 0.6);
-      p.squash = Math.max(p.squash, 0.5);
+      view.squash = Math.max(view.squash, 0.5);
     }
   }
 }
@@ -284,11 +277,11 @@ function sideContact(p) {
 function faceHit(p, bx0, bz0) {
   const s = p.side;
   if (ball.vx * s <= 0) return null;
-  const [lx0] = toPaddle(p, bx0, bz0, p.prevZ ?? p.z, p.prevRot ?? rotSim(p));
-  const [lx1, lz1] = toPaddle(p, ball.x, ball.z, p.z, rotSim(p));
+  const [lx0] = p.toLocal(bx0, bz0, p.prevZ, p.prevRot);
+  const [lx1, lz1] = p.toLocal(ball.x, ball.z);
   const before = lx0 * s + R + PW / 2, after = lx1 * s + R + PW / 2;
   if (!(before <= 0 && after > 0 && Math.abs(lz1) <= PH + R)) return null;
-  [ball.x, ball.z] = fromPaddle(p, -s * (PW / 2 + R), lz1);
+  [ball.x, ball.z] = p.fromLocal(-s * (PW / 2 + R), lz1);
   return lz1;
 }
 
@@ -320,7 +313,7 @@ function moveBall(dt) {
 }
 
 function staggerPaddle(p) {
-  p.stroke.stagger(STAGGER_T); p.stagFlash = STAGGER_T;
+  p.stagger(STAGGER_T); viewOf(p).stagFlash = STAGGER_T;
   sound(90, 0.45, 'square', 55, 0.12); shake = Math.max(shake, 0.5);
 }
 
@@ -330,21 +323,21 @@ function staggerPaddle(p) {
 function hit(p, along) {
   const outcome = rally.faceReturn({
     player: p.side < 0 ? 0 : 1, at: along / (PH + R), swinging: p.stroke.swinging, face: p.stroke.face,
-    wound: p.stroke.wound, paddleVz: p.vz, faceAngle: p.side * rotSim(p), incoming: Math.abs(ball.vx),
+    wound: p.stroke.wound, paddleVz: p.vz, faceAngle: p.side * p.rot(), incoming: Math.abs(ball.vx),
   });
-  const { kind, wound } = outcome;
+  const { kind, wound } = outcome, view = viewOf(p);
   p.lastTouch = kind;
   if (kind === 'plain') {
-    shake = Math.max(shake, 0.25); p.squash = 1;
+    shake = Math.max(shake, 0.25); view.squash = 1;
     sound(330 * Math.pow(2, Math.min(rally.steps, 24) / 6), 0.07, 'square', undefined, 0.1);
-    burst(ball.x, ball.z, 10, p.colour, 5);
+    burst(ball.x, ball.z, 10, view.colour, 5);
   } else if (kind === 'smash') {
-    hitstop = SMASH_HITSTOP; shake = Math.max(shake, 0.4 + wound * 0.2); p.squash = 1 + wound * 0.3;
+    hitstop = SMASH_HITSTOP; shake = Math.max(shake, 0.4 + wound * 0.2); view.squash = 1 + wound * 0.3;
     sound(1500, 0.045, 'square', 600, 0.14); noise(0.05, 0.32, 9000);
     sound(170, 0.2, 'sawtooth', 60, 0.13); noise(0.16, 0.14, 2500);
     burst(ball.x, ball.z, 15 + wound * 15, C('orange'), 7 + wound * 3);
   } else {
-    p.give = 1;
+    view.give = 1;
     noise(0.15, 0.22, 350); sound(150, 0.16, 'triangle', 70, 0.12);
   }
   if (outcome.staggers) staggerPaddle(p);
@@ -377,7 +370,7 @@ function miss(s) {
   }
   serveTo = match.serveTo === 0 ? -1 : 1;
   shake = Math.max(shake, 0.7);
-  burst(s * (HALF_W + 0.4), ball.z, 50, paddles[winner].colour, 10);
+  burst(s * (HALF_W + 0.4), ball.z, 50, paddleViews[winner].colour, 10);
   rally.ballLeft();
 }
 

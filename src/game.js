@@ -3,34 +3,8 @@
 const WALL_TOP = 1.0, PAGE_Y = -1.7, FLOOR_Y = (WALL_TOP + PAGE_Y) / 2;
 const VIEW_HALF_H = 8.4;
 const WALL_RUN = 0.8;
-const HALF_W = 16, HALF_H = 9.6, R = 0.4, PH = 2.1, PW = 0.8;
-const PADDLE_X = 14, FACE = PADDLE_X - PW / 2;
-const PADDLE_SPEED = 15, PADDLE_ACCEL = 190;
-const PADDLE_MAX_Z = HALF_H - PH;
-// The face's slope at a continuous Twist amount (0-3 steps), between TWIST_SLOPE's steps; past 3 steps,
-// only in a big overshoot, it carries on at the last steps' rate.
-function slopeAt(amount) {
-  const a = THREE.MathUtils.clamp(amount, 0, 5);
-  if (a > 3) return TWIST_SLOPE[3] + (a - 3) * (TWIST_SLOPE[3] - TWIST_SLOPE[2]);
-  const i = Math.min(2, Math.floor(a));
-  return THREE.MathUtils.lerp(TWIST_SLOPE[i], TWIST_SLOPE[i + 1], a - i);
-}
-// A Paddle's signed Twist now, in steps: positive turned towards its face, negative in the overshoot.
-const twistNow = p => p.stroke.amount;
-// A Paddle's turn on the Court now (radians about the vertical, as its model is turned): the collisions, the
-// face test and the hitboxes all use this, so they match the Paddle as drawn.
-const rotSim = p => { const a = twistNow(p); return (p.side < 0 ? -p.stroke.face : p.stroke.face) * Math.sign(a) * Math.atan(slopeAt(Math.abs(a))) * 1.6; };
-// A Court point in a Paddle's own frame (x across it, z along it), for the Paddle at centre z pz turned rot.
-function toPaddle(p, x, z, pz, rot) {
-  const dx = x - p.side * PADDLE_X, dz = z - pz, c = Math.cos(rot), sn = Math.sin(rot);
-  return [dx * c - dz * sn, dx * sn + dz * c];
-}
-function fromPaddle(p, lx, lz) {
-  const rot = rotSim(p), c = Math.cos(rot), sn = Math.sin(rot);
-  return [p.side * PADDLE_X + lx * c + lz * sn, p.z - lx * sn + lz * c];
-}
 const fmtSteps = n => Number.isInteger(n) ? String(n) : n.toFixed(1);
-const TWIST_SLOPE = [0, 0.12, 0.25, 0.36], STAGGER_T = 0.5;
+const STAGGER_T = 0.5;
 const SMASH_HITSTOP = 0.03;
 const SERVE_PAUSE = 1, OUT_PAUSE = 0.8;
 const PLAYGROUND_SERVE_PAUSE = 0.35;
@@ -53,7 +27,14 @@ const ATTRACT = () => players === 0;
 const inPlay = () => state === 'playing' || state === 'attract';
 const CTRL_NEXT = { player: 'cpu', cpu: 'off', off: 'player' };
 let rulesT = 0;
-let paddles, ball, match = null, rally = newRally(), serveTo = -1;
+let paddles, paddleViews, ball, match = null, rally = newRally(), serveTo = -1;
+// A side's input for its Paddle's next step, as the keys, the mouse or the CPU opponent set it; lastAim is the
+// mouse aim of the step before, to tell a flick that points a Twist.
+const newInput = () => ({ dir: 0, fire: false, aim: undefined, hustle: 1, lastAim: undefined });
+const inputs = [newInput(), newInput()];
+const sideIndex = p => p.side < 0 ? 0 : 1;
+const inputOf = p => inputs[sideIndex(p)];
+const viewOf = p => paddleViews[sideIndex(p)];
 const BACKDROP_STAGES = 4;
 const BACKDROP_EVERY = [0.32, 0.16, 0.08];
 let backdrop, backdropStage = 0, backdropFrame = 0, backdropT = 0, backdropRate = 0, backdropIn = 1;

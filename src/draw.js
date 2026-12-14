@@ -66,12 +66,12 @@ function buildHitboxes() {
   const capsule = [];
   for (let i = 0; i <= 16; i++) { const a = Math.PI * i / 16; capsule.push(new THREE.Vector3(Math.cos(a) * CAPSULE_R, 0, CAPSULE_HALF + Math.sin(a) * CAPSULE_R)); }
   for (let i = 0; i <= 16; i++) { const a = Math.PI + Math.PI * i / 16; capsule.push(new THREE.Vector3(Math.cos(a) * CAPSULE_R, 0, -CAPSULE_HALF + Math.sin(a) * CAPSULE_R)); }
-  for (const p of paddles) {
+  for (const view of paddleViews) {
     const body = outline(capsule, HIT_RED);
-    p.hitBody = body;
+    view.hitBody = body;
     hitboxes.add(body);
-    const x = -p.side * CAPSULE_R;
-    p.hitFace = [-1, 1].map(end => {
+    const x = -view.side * CAPSULE_R;
+    view.hitFace = [-1, 1].map(end => {
       const line = segment(new THREE.Vector3(x, 0, 0), new THREE.Vector3(x, 0, end * (PH + R)), HIT_RED);
       line.userData.end = end;
       hitboxes.add(line);
@@ -88,15 +88,15 @@ function buildHitboxes() {
 function drawHitboxes() {
   if (!hitboxes.visible) return;
   paddles.forEach((p, i) => {
-    const on = ctrl[i] !== 'off';
-    p.hitBody.visible = on;
-    p.hitBody.position.set(p.side * PADDLE_X, HIT_Y, p.z);
-    p.hitBody.rotation.y = rotSim(p);
+    const on = ctrl[i] !== 'off', view = paddleViews[i];
+    view.hitBody.visible = on;
+    view.hitBody.position.set(p.side * PADDLE_X, HIT_Y, p.z);
+    view.hitBody.rotation.y = p.rot();
     const smashZone = p.stroke.turned;
-    for (const face of p.hitFace) {
+    for (const face of view.hitFace) {
       face.visible = on;
       face.position.set(p.side * PADDLE_X, HIT_Y, p.z);
-      face.rotation.y = rotSim(p);
+      face.rotation.y = p.rot();
       face.material.color.copy(!smashZone || face.userData.end === p.stroke.face ? HIT_RED : HIT_RED_DIM);
       face.material.opacity = !smashZone ? 0.95 : face.userData.end === p.stroke.face ? 1 : 0.5;
     }
@@ -128,7 +128,7 @@ $('mouse-mode').textContent = mouseLabel().toLowerCase();
 // Each tag sits on the Net side of its Paddle, follows it, appears once the Paddle has formed, then fades.
 function drawTags(dt, onTitle) {
   const formedAt = INTRO_PADDLE_AT + INTRO_PADDLE_POP + INTRO_PADDLE_GROW * 0.5;
-  paddles.forEach((p, i) => {
+  paddleViews.forEach((view, i) => {
     const el = $(`tag${i}`);
     if (inPlay()) tagT[i] += dt;
     const t = tagT[i] - formedAt;
@@ -136,8 +136,8 @@ function drawTags(dt, onTitle) {
     el.style.opacity = a;
     if (a <= 0) return;
     el.textContent = tagText(i);
-    el.style.color = '#' + p.colour.getHexString();
-    _tagPos.set(p.side * (PADDLE_X - 2), 0.45, p.group.position.z).project(camera);
+    el.style.color = '#' + view.colour.getHexString();
+    _tagPos.set(view.side * (PADDLE_X - 2), 0.45, view.group.position.z).project(camera);
     const rise = t > TAG_HOLD ? (t - TAG_HOLD) * 14 : 0;
     el.style.transform = `translate(${(_tagPos.x + 1) / 2 * innerWidth}px, ${(1 - _tagPos.y) / 2 * innerHeight - rise}px) translate(-50%, -50%)`;
   });
@@ -154,12 +154,12 @@ function draw(dt, alpha = 1) {
   if (live) clockT += dt;
   drawSky(live ? dt : 0);
   const onTitle = state === 'title' || (state === 'help' && _helpFrom === 'title');
-  paddles.forEach((p, i) => { p.group.visible = !onTitle && ctrl[i] !== 'off'; });
+  paddleViews.forEach((view, i) => { view.group.visible = !onTitle && ctrl[i] !== 'off'; });
   const pts = match ? match.points : [0, 0];
   for (let i = 0; i < 2; i++) {
     const board = pointsBoards[i];
     board.mesh.visible = !onTitle && !PLAYGROUND();
-    if (shown.pts[i] !== pts[i]) { shown.pts[i] = pts[i]; paintPoints(board, pts[i], paddles[i].colour.clone().lerp(C('background'), DARK ? 0.35 : 0.3)); }
+    if (shown.pts[i] !== pts[i]) { shown.pts[i] = pts[i]; paintPoints(board, pts[i], paddleViews[i].colour.clone().lerp(C('background'), DARK ? 0.35 : 0.3)); }
     if (live) board.pop = Math.max(0, board.pop - dt * 2);
     board.mesh.scale.setScalar(1 + board.pop * 0.35 * Math.sin(Math.min(1, board.pop) * Math.PI));
   }
@@ -187,29 +187,28 @@ function draw(dt, alpha = 1) {
   document.body.style.cursor = state === 'playing' && mouseFor ? 'none' : '';
   syncLock();
 
-  for (const p of paddles) {
-    const amount = twistNow(p);
-    const target = Math.sign(amount) * Math.atan(slopeAt(Math.abs(amount))) * 1.6;
-    p.angle = THREE.MathUtils.damp(p.angle, target, p.stroke.twisting ? 30 : 160, dt);
-    p.lean.rotation.y = (p.side < 0 ? -p.stroke.face : p.stroke.face) * p.angle;
-    if (live) { p.squash = Math.max(0, p.squash - dt * 5); p.give = Math.max(0, p.give - dt * 5); p.stagFlash = Math.max(0, p.stagFlash - dt); }
-    const sq = Math.min(1, p.squash);
+  paddles.forEach((p, i) => {
+    const view = paddleViews[i];
+    view.angle = THREE.MathUtils.damp(view.angle, paddleTwistAngle(p.stroke.amount), p.stroke.twisting ? 30 : 160, dt);
+    view.lean.rotation.y = (p.side < 0 ? -p.stroke.face : p.stroke.face) * view.angle;
+    if (live) { view.squash = Math.max(0, view.squash - dt * 5); view.give = Math.max(0, view.give - dt * 5); view.stagFlash = Math.max(0, view.stagFlash - dt); }
+    const sq = Math.min(1, view.squash);
     const pt = introT - INTRO_PADDLE_AT, pop = easeOutBack(pt / INTRO_PADDLE_POP), grow = easeOutBack((pt - INTRO_PADDLE_POP) / INTRO_PADDLE_GROW);
-    p.body.morphTargetInfluences[0] = 1 - grow;
-    p.lean.scale.setScalar(Math.max(0.001, pop));
-    p.lean.visible = pt > 0;
-    const glow = p.lean.children[1], ballLen = (PW + 1.4) / (PH * 2 + 1.4);
+    view.body.morphTargetInfluences[0] = 1 - grow;
+    view.lean.scale.setScalar(Math.max(0.001, pop));
+    view.lean.visible = pt > 0;
+    const glow = view.lean.children[1], ballLen = (PW + 1.4) / (PH * 2 + 1.4);
     glow.scale.y = THREE.MathUtils.lerp(ballLen, 1, grow);
-    for (const mark of p.marks) { mark.scale.z = Math.max(0.001, grow); mark.position.z = mark.userData.end * PH * 0.4 * grow; mark.visible = grow > 0.05; }
-    p.body.scale.set(1 + sq * 0.35, 1 - sq * 0.12, 1 + sq * 0.35);
+    for (const mark of view.marks) { mark.scale.z = Math.max(0.001, grow); mark.position.z = mark.userData.end * PH * 0.4 * grow; mark.visible = grow > 0.05; }
+    view.body.scale.set(1 + sq * 0.35, 1 - sq * 0.12, 1 + sq * 0.35);
     const tremble = p.stroke.staggered ? Math.sin(clockT * 90) * 0.08 : 0;
-    p.group.position.set(p.side * PADDLE_X + p.side * p.give * 0.3 + tremble, 0.45, lerp(p.pz, p.z));
-    p.body.material.emissive.copy(p.colour);
-    if (p.stagFlash > 0 && Math.floor(clockT * 25) % 2) p.body.material.emissive.copy(C('red'));
+    view.group.position.set(p.side * PADDLE_X + p.side * view.give * 0.3 + tremble, 0.45, lerp(p.prevZ, p.z));
+    view.body.material.emissive.copy(view.colour);
+    if (view.stagFlash > 0 && Math.floor(clockT * 25) % 2) view.body.material.emissive.copy(C('red'));
     const turned = p.stroke.turned;
-    p.body.userData.dim = THREE.MathUtils.damp(p.body.userData.dim ?? 0, p.stroke.inStroke ? 1 : 0, 20, dt);
-    p.body.material.emissiveIntensity = ((DARK ? 0.055 : 0.015) + sq * 0.1) * (1 - p.body.userData.dim * 0.75);
-    for (const mark of p.marks) {
+    view.body.userData.dim = THREE.MathUtils.damp(view.body.userData.dim ?? 0, p.stroke.inStroke ? 1 : 0, 20, dt);
+    view.body.material.emissiveIntensity = ((DARK ? 0.055 : 0.015) + sq * 0.1) * (1 - view.body.userData.dim * 0.75);
+    for (const mark of view.marks) {
       const hot = turned && mark.userData.end === p.stroke.face, cold = turned && !hot;
       const m = mark.material;
       m.userData.heat = THREE.MathUtils.damp(m.userData.heat ?? 0, hot ? 1 : cold ? -1 : 0, 20, dt);
@@ -220,7 +219,7 @@ function draw(dt, alpha = 1) {
       m.emissive.copy(m.color);
       m.emissiveIntensity = (DARK ? 0.8 : 0.2) + Math.max(0, h) * (DARK ? 0.9 : 0.6) - Math.max(0, -h) * (DARK ? 0.7 : 0.2);
     }
-  }
+  });
 
   const serving = phase === 'serve' && inPlay();
   ballMesh.visible = !onTitle && phase !== 'out' && phase !== 'done' && !(serving && Math.floor(clockT * 6) % 2 && phaseT < SERVE_PAUSE - 0.1);

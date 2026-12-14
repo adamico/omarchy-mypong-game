@@ -14,15 +14,10 @@ const CPU_RICOCHET_GAP = 0.5, CPU_RICOCHET_AT = 0.45;
 const CPU_RICOCHET_TOUCH = PH - PW / 2 + Math.sqrt((R + PW / 2) ** 2 - CPU_RICOCHET_AT ** 2);
 const CPU_NEWS_DELAY = 0.45;
 
-// A Paddle driven flat out from a standstill, stepped as paddleUpdate moves it: how far it gets in t seconds,
-// or how long it takes to cover d. Called during play, never at load: STEP is declared in loop.js.
-function cpuDrive(t, d = Infinity) {
-  let z = 0, v = 0, time = 0;
-  while (time < t - 1e-9 && z < d) { v = Math.min(PADDLE_SPEED, v + PADDLE_ACCEL * STEP); z += v * STEP; time += STEP; }
-  return { z, t: time };
-}
-const cpuDriveDistance = t => cpuDrive(t).z;
-const cpuDriveTime = d => cpuDrive(Infinity, d).t;
+// How far a Paddle driven flat out gets in t seconds, or how long it takes to cover d, in the rules' steps
+// (paddle.js). Called during play, never at load: STEP is declared in loop.js.
+const cpuDriveDistance = t => paddleDrive(t, Infinity, STEP).z;
+const cpuDriveTime = d => paddleDrive(Infinity, d, STEP).t;
 
 let cpuLevel = Number.isInteger(saved.get('cpuLevel', 1)) ? THREE.MathUtils.clamp(saved.get('cpuLevel', 1), 0, CPU_ADAPTIVE) : 1;
 let cpuNews = null;
@@ -62,11 +57,10 @@ function cycleCpuLevel() {
   notice(`CPU: ${CPU_LEVEL_NAMES[cpuLevel]}`);
 }
 
-// A Paddle as it starts a Match or changes hands in the Playground: full speed, nothing planned, nothing touched,
+// A Paddle as it starts a Match or changes hands in the Playground: nothing planned, nothing touched,
 // and its own Adaptive state: a fresh one at a random level for each side of Attract mode, the saved one for the
 // CPU opponent of a one-player Match at the ADAPTIVE level.
 function cpuReset(p) {
-  p.hustle = 1;
   p.lastTouch = null;
   const top = CPU_LEVELS.length - 1;
   const adaptive = ATTRACT() ? newAdaptive({ skill: random() * top, top })
@@ -103,51 +97,51 @@ const cpuOpponent = p => paddles[p === paddles[0] ? 1 : 0];
 // speed. A Ricochet lets the Ball pass at least CPU_RICOCHET_GAP beside the face's end, then drives the end into it
 // CPU_RICOCHET_AT in front of the Paddle's centre, unless the Ball is already past the centre, where the touch would
 // knock it back towards its own end.
-function cpuThink(p) {
+function cpuThink(p, input) {
   const c = p.cpu, s = p.side;
   if (phase !== 'rally' || ball.vx * s <= 0) {
     if (c.plan !== 'roll' && phase === 'rally') cpuSent(p);
     if (c.plan !== 'roll' || c.recover === undefined) c.recover = random() < cpuStats(p).recover;
-    c.plan = 'roll'; p.fire = false; p.hustle = c.hustle ?? 1;
-    p.dir = c.recover && phase === 'rally' && p.stroke.upright ? cpuSteer(p, 0, 0.6) : 0;
+    c.plan = 'roll'; input.fire = false; input.hustle = c.hustle ?? 1;
+    input.dir = c.recover && phase === 'rally' && p.stroke.upright ? cpuSteer(p, 0, 0.6) : 0;
     return;
   }
   if (c.plan === 'roll') cpuPlan(p);
-  p.hustle = c.hustle;
-  if (c.react > 0) { c.react -= STEP; p.dir = 0; return; }
-  if (p.stroke.staggered) { p.dir = 0; p.fire = false; return; }
+  input.hustle = c.hustle;
+  if (c.react > 0) { c.react -= STEP; input.dir = 0; return; }
+  if (p.stroke.staggered) { input.dir = 0; input.fire = false; return; }
   const face = cpuRead(c, s * (FACE - R));
-  if (c.plan === 'smash') return cpuSmash(p, c, face);
-  p.fire = false;
-  if (!p.stroke.upright) { p.dir = 0; return; }
+  if (c.plan === 'smash') return cpuSmash(p, input, c, face);
+  input.fire = false;
+  if (!p.stroke.upright) { input.dir = 0; return; }
   if (c.plan === 'place') {
-    if (c.drive && face.t <= CPU_DRIVE_T) { p.dir = c.drive; p.hustle = 1; return; }
-    p.dir = cpuSteer(p, face.z - c.rel - c.drive * cpuDriveDistance(CPU_DRIVE_T), c.tight);
+    if (c.drive && face.t <= CPU_DRIVE_T) { input.dir = c.drive; input.hustle = 1; return; }
+    input.dir = cpuSteer(p, face.z - c.rel - c.drive * cpuDriveDistance(CPU_DRIVE_T), c.tight);
     return;
   }
   if (c.plan === 'ricochet') {
-    if (s * ball.x >= PADDLE_X) { p.dir = 0; return; }
+    if (s * ball.x >= PADDLE_X) { input.dir = 0; return; }
     const at = cpuRead(c, s * (PADDLE_X - CPU_RICOCHET_AT)), d = c.drive;
-    if (c.struck || at.t <= cpuDriveTime(d * (at.z - p.z) - CPU_RICOCHET_TOUCH)) { c.struck = true; p.dir = d; p.hustle = 1; return; }
+    if (c.struck || at.t <= cpuDriveTime(d * (at.z - p.z) - CPU_RICOCHET_TOUCH)) { c.struck = true; input.dir = d; input.hustle = 1; return; }
     const line = d > 0 ? Math.min(at.z, face.z) : Math.max(at.z, face.z);
-    p.dir = cpuSteer(p, line - d * (PH + R + CPU_RICOCHET_GAP), Math.min(c.tight, 0.1));
+    input.dir = cpuSteer(p, line - d * (PH + R + CPU_RICOCHET_GAP), Math.min(c.tight, 0.1));
     return;
   }
-  p.dir = cpuSteer(p, face.z - c.rel, c.tight);
+  input.dir = cpuSteer(p, face.z - c.rel, c.tight);
 }
 
 // The Smash: lines the Ball up with its Backward half, Twists towards it as it nears, lets go just before they meet.
 // Too late to wind up, it meets the Ball with a Plain Return.
-function cpuSmash(p, c, face) {
-  p.dir = 0;
-  if (p.stroke.twisting) { if (face.t <= CPU_SWING_LEAD) p.fire = false; return; }
+function cpuSmash(p, input, c, face) {
+  input.dir = 0;
+  if (p.stroke.twisting) { if (face.t <= CPU_SWING_LEAD) input.fire = false; return; }
   if (!p.stroke.upright) return;
-  p.fire = false;
+  input.fire = false;
   if (face.t <= CPU_SWING_LEAD) { c.plan = 'plain'; c.rel = 0; return; }
   const spot = face.z - c.twistTo * PH / 2;
-  p.dir = cpuSteer(p, spot, Math.min(c.tight, 0.4));
+  input.dir = cpuSteer(p, spot, Math.min(c.tight, 0.4));
   const rel = face.z - p.z;
-  if (face.t <= CPU_TWIST_LEAD && !p.dir && rel * c.twistTo > 0.15 && Math.abs(rel) < PH - 0.1) { p.fire = true; p.dir = c.twistTo; }
+  if (face.t <= CPU_TWIST_LEAD && !input.dir && rel * c.twistTo > 0.15 && Math.abs(rel) < PH - 0.1) { input.fire = true; input.dir = c.twistTo; }
 }
 
 // Once per approach, after the Ball turns towards it: how well it reads this Ball, and which Shot it plans.

@@ -19,9 +19,9 @@ function makeBoard(w, h, worldW, worldH) {
 }
 
 let paddleGlowTexture = null;
-// A Paddle: a capsule the Twist turns, a faint glow, and a stripe on its face in two halves, the Backward
+// A Paddle's view, the rules' Paddle drawn: a capsule the Twist turns, a faint glow, and a stripe on its face in two halves, the Backward
 // half's lit while the Paddle is turned. For the opening, a morph pulls the capsule in to a ball as wide as the Paddle.
-function makePaddle(side, colour) {
+function makePaddleView(side, colour) {
   const group = new THREE.Group();
   const lean = new THREE.Group();
   group.add(lean);
@@ -64,9 +64,7 @@ function makePaddle(side, colour) {
   });
   group.position.set(side * PADDLE_X, 0.45, 0);
   scene.add(group);
-  return { side, colour: new THREE.Color(colour), group, lean, body, marks, z: 0, vz: 0, dir: 0, fire: false,
-    stroke: newStroke(), squash: 0, give: 0, stagFlash: 0, angle: 0,
-    cpu: { plan: 'roll', react: 0 } };
+  return { side, colour: new THREE.Color(colour), group, lean, body, marks, squash: 0, give: 0, stagFlash: 0, angle: 0, knockAt: -1 };
 }
 
 // The scene, once, at load. The floor is see-through and the sky is drawn before it, so the stars show faintly
@@ -199,7 +197,8 @@ function build() {
     pointsBoards.push(board);
   }
 
-  paddles = [makePaddle(-1, PALETTE.cyan), makePaddle(1, PALETTE.orange)];
+  paddles = [newPaddle(-1), newPaddle(1)];
+  paddleViews = [makePaddleView(-1, PALETTE.cyan), makePaddleView(1, PALETTE.orange)];
 
   const GOAL_BEAM_GAP = 0.9;
   const beamGlow = canvasTexture(16, 128);
@@ -211,7 +210,7 @@ function build() {
     beamGlow.texture.needsUpdate = true;
   }
   const glowBlend = DARK ? THREE.AdditiveBlending : THREE.NormalBlending;
-  paddles.forEach(p => {
+  paddleViews.forEach(p => {
     const line = new THREE.Group();
     const len = HALF_H * 2;
     const coreMat = new THREE.MeshBasicMaterial({ color: p.colour.clone().lerp(new THREE.Color('#ffffff'), 0.6), toneMapped: false });
