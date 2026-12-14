@@ -11,7 +11,7 @@ How code is written in `src/`, `test/` and `index.html`. Each rule's reason is i
 ## Names
 
 - Every top-level name is unique across `src/`, and leaves the browser's own `window`, `document`, `location` and `top` to the browser (ADR-0010).
-- A file whose names would otherwise be generic verbs (`think`, `plan`, `read`) prefixes them with its own name, as `cpu.js` does: `cpuThink`, `CPU_DRIVE_T`.
+- A file whose names would otherwise be generic verbs (`think`, `plan`, `read`) prefixes them with its own name, as `cpu.js` does: `cpuRead`, `CPU_DRIVE_T`.
 
 ## Headless files and outcomes
 

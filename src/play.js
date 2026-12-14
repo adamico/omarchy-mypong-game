@@ -22,7 +22,7 @@ function reset() {
 }
 
 // A Paddle let go of, as a Match starts (`toMiddle`) or a Playground side changes hands: the Paddle stopped with
-// no Stroke left over, its input and the CPU opponent's guests (paddle.js) cleared. A new Match also forgets its
+// no Stroke left over, its input cleared and its side's CPU opponent built afresh. A new Match also forgets its
 // view's juice; a side changing hands keeps it. The Court keeps a side changing hands in play, so a Ball resting
 // against it stays one Side touch.
 function releasePaddle(p, toMiddle) {
@@ -31,7 +31,7 @@ function releasePaddle(p, toMiddle) {
     Object.assign(viewOf(p), { squash: 0, give: 0, stagFlash: 0, knockAt: -1 });
   } else p.release();
   inputs[sideIndex(p)] = newInput();
-  cpuReset(p);
+  cpus[sideIndex(p)] = cpuBuild(sideIndex(p));
 }
 
 function showMode() {
@@ -39,7 +39,7 @@ function showMode() {
   $('attract-levels').classList.toggle('show', ATTRACT());
   if (ATTRACT()) paddles.forEach((p, i) => {
     const el = $(`attract-level${i}`);
-    el.textContent = cpuLevelText(p);
+    el.textContent = cpuLevelText(i);
     el.style.color = '#' + paddleViews[i].colour.getHexString();
   });
   $('mode').textContent = ATTRACT() ? 'ATTRACT MODE' : players === 1 ? `CPU ${cpuLabel()}` : players !== 3 ? ''
@@ -79,12 +79,16 @@ function launch() {
 }
 
 // Reads each player's keys and mouse into their side's input: a lone player takes both sets of keys, two players
-// split them (W S + Space, the arrows + Enter). A CPU opponent sets its own, and keeps Fire held across steps.
-function readInput() {
+// split them (W S + Space, the arrows + Enter). A CPU side takes the input its CPU opponent returns, shown the
+// Court for a step of dt.
+function readInput(dt) {
   const solo = ctrl.filter(c => c === 'player').length === 1;
   paddles.forEach((p, i) => {
     const input = inputs[i];
-    if (ctrl[i] === 'cpu') return cpuThink(p, input);
+    if (ctrl[i] === 'cpu') {
+      Object.assign(input, cpus[i].think({ ball, me: p, opponent: paddles[1 - i], rally, inRally: phase === 'rally' }, dt));
+      return;
+    }
     input.dir = 0; input.fire = false; input.aim = undefined;
     if (ctrl[i] !== 'player') return;
     const left = solo || i === 0, right = solo || i === 1;
@@ -129,7 +133,7 @@ function update(dt) {
   if (hitstop > 0) { hitstop -= dt; return; }
   cpuTick(dt);
   if (introT < INTRO_T) introStep(dt);
-  readInput();
+  readInput(dt);
   const formed = introT >= INTRO_PADDLE_AT + INTRO_PADDLE_POP + INTRO_PADDLE_GROW;
   paddles.forEach((p, i) => { if (ctrl[i] !== 'off' && formed) paddleUpdate(p, dt); });
   if (phase === 'serve') {
@@ -203,7 +207,11 @@ function playgroundKeys() {
     notice(`SPEED ${fmtSteps(rally.steps)}${rally.smashesStagger ? ' · SMASHES STAGGER' : ''}`);
     showMode();
   }
-  if (wasPressed('level')) { cycleCpuLevel(); showMode(); }
+  if (wasPressed('level')) {
+    cycleCpuLevel();
+    paddles.forEach((p, i) => { cpus[i] = cpuBuild(i); });
+    showMode();
+  }
   if (wasPressed('hitbox')) { showHitboxes = !showHitboxes; notice(showHitboxes ? 'HITBOXES ON' : 'HITBOXES OFF'); showMode(); }
   if (wasPressed('exit')) { toTitle(); return true; }
   return false;
@@ -228,11 +236,11 @@ function playCourt(dt) {
   }
 }
 
-// The sound and juice of a Return off a Paddle's face. A Smash catches for a blink only, and cracks before its
-// boom, or the boom is heard as arriving after the hit.
-function playReturn({ paddle: p, kind, wound, x, z }) {
-  const view = viewOf(p);
-  p.lastTouch = kind;
+// The sound and juice of a Return off a Paddle's face, and a CPU side's CPU opponent told of it. A Smash catches
+// for a blink only, and cracks before its boom, or the boom is heard as arriving after the hit.
+function playReturn(event) {
+  const { paddle: p, kind, wound, x, z } = event, view = viewOf(p);
+  cpuTouched(event);
   if (kind === 'plain') {
     shake = Math.max(shake, 0.25); view.squash = 1;
     sound(330 * Math.pow(2, Math.min(rally.steps, 24) / 6), 0.07, 'square', undefined, 0.1);
@@ -249,9 +257,11 @@ function playReturn({ paddle: p, kind, wound, x, z }) {
   ripple(x, z, kind === 'smash' ? 2.2 : 1.2);
 }
 
-// The knock of a Side touch, at most every 0.1 s however long the Ball stays against the Paddle.
-function playSideTouch({ paddle: p, first, x, z }) {
-  if (first) p.lastTouch = 'side';
+// The knock of a Side touch, at most every 0.1 s however long the Ball stays against the Paddle; a CPU side's
+// CPU opponent is told of the first.
+function playSideTouch(event) {
+  const { paddle: p, first, x, z } = event;
+  if (first) cpuTouched(event);
   const view = viewOf(p);
   if (rulesT - view.knockAt <= 0.1) return;
   view.knockAt = rulesT;
@@ -260,13 +270,30 @@ function playSideTouch({ paddle: p, first, x, z }) {
   view.squash = Math.max(view.squash, 0.5);
 }
 
+// A Court touch of a CPU side's Paddle, handed to its CPU opponent.
+function cpuTouched(event) {
+  const i = sideIndex(event.paddle);
+  if (ctrl[i] === 'cpu') cpus[i].touched(event);
+}
+
+// Every CPU side told a Rally of a Match ended past player `loser` (an Ace if `ace`): a change of an Adaptive
+// level is told after a delay, except in Attract mode, where the side tags show it.
+function cpuRalliesOver(loser, ace) {
+  cpus.forEach((cpu, i) => {
+    if (ctrl[i] !== 'cpu') return;
+    const change = cpu.rallyOver(loser === i, ace);
+    if (change && !ATTRACT()) cpuTell(`CPU ${loser === i ? 'STEPS UP' : 'EASES OFF'}: ${change.now}`);
+  });
+  showMode();
+}
+
 // The Ball left the Court past side s: the Match scores it, and the jingle and sparks tell whom it went for.
 function miss(s) {
   const loser = s < 0 ? 0 : 1, winner = 1 - loser;
   const youLost = players === 1 && loser === 0;
   phase = 'out'; phaseT = OUT_PAUSE;
   const { ace, earned } = match.ballLeft(loser, rally.returns);
-  cpuRallyOver(loser, ace);
+  cpuRalliesOver(loser, ace);
   if (ace) {
     pointsBoards[winner].pop = 1;
     if (youLost) {

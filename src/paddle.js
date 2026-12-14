@@ -19,9 +19,7 @@ function paddleSlope(amount) {
 // How far a Paddle turns (radians) for a signed Twist amount in steps, before its side and face set the way.
 const paddleTwistAngle = amount => Math.sign(amount) * Math.atan(paddleSlope(Math.abs(amount))) * 1.6;
 
-// A Paddle at its end of the Court, `side` -1 (left) or 1 (right). Other files keep guests on it until they get
-// homes of their own: `cpu` (cpu.js, the CPU opponent's plan) and `lastTouch` (play.js, the Shot the CPU opponent
-// learns from).
+// A Paddle at its end of the Court, `side` -1 (left) or 1 (right).
 function newPaddle(side) {
   let z = 0, vz = 0, prevZ = 0, prevRot = 0;
   const stroke = newStroke();

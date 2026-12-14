@@ -31,6 +31,7 @@ let paddles, paddleViews, ball, match = null, rally = newRally(), court = newCou
 // mouse aim of the step before, to tell a flick that points a Twist.
 const newInput = () => ({ dir: 0, fire: false, aim: undefined, hustle: 1, lastAim: undefined });
 const inputs = [newInput(), newInput()];
+const cpus = [null, null];
 const sideIndex = p => p.side < 0 ? 0 : 1;
 const inputOf = p => inputs[sideIndex(p)];
 const viewOf = p => paddleViews[sideIndex(p)];
