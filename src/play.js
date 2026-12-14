@@ -8,7 +8,7 @@ function reset() {
   serveTo = -1;
   for (const p of paddles) Object.assign(p, { z: 0, vz: 0, dir: 0, fire: false, prevFire: true, twist: 'upright', step: 0, wound: 0, t: 0, timer: 0, pending: false, squash: 0, give: 0, stagFlash: 0 });
   for (const p of paddles) cpuReset(p);
-  ball = { x: 0, z: 0, vx: 0, vz: 0, smash: false, dull: false };
+  ball = { x: 0, z: 0, vx: 0, vz: 0, smash: false, blocked: false };
   hitstop = 0;
   trail = [];
   newServe();
@@ -53,7 +53,7 @@ function chooseBackdrop() {
 function newServe() {
   chooseBackdrop();
   phase = 'serve'; phaseT = PLAYGROUND() ? PLAYGROUND_SERVE_PAUSE : SERVE_PAUSE;
-  ball.x = ball.px = 0; ball.z = ball.pz = 0; ball.vx = 0; ball.vz = 0; ball.smash = false; ball.dull = false;
+  ball.x = ball.px = 0; ball.z = ball.pz = 0; ball.vx = 0; ball.vz = 0; ball.smash = false; ball.blocked = false;
   rallyLen = 0; returns = [0, 0];
   if (!PLAYGROUND()) { rallySpeed = SERVE_DX; smashes = 0; }
   trail = [];
@@ -228,7 +228,7 @@ function playgroundKeys() {
   if (step) {
     smashes = THREE.MathUtils.clamp(smashes + step, 0, 20);
     rallySpeed = Math.min(SERVE_DX + smashes * SMASH_STEP, MAX_DX);
-    if (phase === 'rally' && !ball.dull) ball.vx = Math.sign(ball.vx) * rallySpeed;
+    if (phase === 'rally' && !ball.blocked) ball.vx = Math.sign(ball.vx) * rallySpeed;
     notice(`SPEED ${fmtSteps(smashes)}${rallySpeed >= STAGGER_DX - 0.01 ? ' · SMASHES STAGGER' : ''}`);
     showMode();
   }
@@ -243,7 +243,7 @@ function playgroundKeys() {
 function endWallBounce(s) {
   ball.x = 2 * s * (HALF_W - R) - ball.x;
   ball.vx = -s * rallySpeed;
-  ball.smash = false; ball.dull = false;
+  ball.smash = false; ball.blocked = false;
   rallyLen = 0; returns = [0, 0];
   sound(200, 0.06, 'square', 160, 0.08);
   ripple(s * HALF_W, ball.z, 1);
@@ -293,7 +293,7 @@ function sideContact(p) {
       p.touching = true;
       p.lastTouch = 'side';
       const staggers = ballStaggers();
-      ball.smash = false; ball.dull = false;
+      ball.smash = false; ball.blocked = false;
       rallyLen++;
       returns[p.side < 0 ? 0 : 1]++;
       if (staggers) staggerPaddle(p);
@@ -363,15 +363,15 @@ const ballStaggers = () => ball.smash && rallySpeed >= STAGGER_DX - 0.01;
 function hit(p, along) {
   const s = p.side, out = -s, me = s < 0 ? 0 : 1;
   const incoming = Math.abs(ball.vx), rel = along;
-  let kind = 'upright';
-  if (p.twist === 'swing') kind = (Math.sign(rel) || p.face) === p.face ? 'smash' : 'mishit';
-  const staggered = kind === 'upright' && ballStaggers();
+  let kind = 'plain';
+  if (p.twist === 'swing') kind = (Math.sign(rel) || p.face) === p.face ? 'smash' : 'block';
+  const staggered = kind === 'plain' && ballStaggers();
   p.lastTouch = kind;
   const faceAngle = s * rotSim(p);
   const leave = (across, onFace) => across * Math.tan(THREE.MathUtils.clamp(Math.atan2(onFace, across) + faceAngle, -RETURN_MAX_ANGLE, RETURN_MAX_ANGLE));
   let speed, vz;
-  ball.smash = false; ball.dull = false;
-  if (kind === 'upright') {
+  ball.smash = false; ball.blocked = false;
+  if (kind === 'plain') {
     speed = rallySpeed;
     const seg = THREE.MathUtils.clamp(Math.floor((rel + PH + R) / (2 * (PH + R)) * 8), 0, 7);
     vz = leave(speed, THREE.MathUtils.clamp(RETURN_DY[seg] + p.vz * ENGLISH, -ENGLISH_CLAMP, ENGLISH_CLAMP));
@@ -390,9 +390,9 @@ function hit(p, along) {
     sound(170, 0.2, 'sawtooth', 60, 0.13); noise(0.16, 0.14, 2500);
     burst(ball.x, ball.z, 15 + wound * 15, C('orange'), 7 + wound * 3);
   } else {
-    speed = Math.max(SERVE_DX, incoming * MISHIT_FACTOR);
+    speed = Math.max(SERVE_DX, incoming * BLOCK_FACTOR);
     vz = leave(speed, 0);
-    ball.dull = true; p.give = 1;
+    ball.blocked = true; p.give = 1;
     noise(0.15, 0.22, 350); sound(150, 0.16, 'triangle', 70, 0.12);
   }
   if (staggered) staggerPaddle(p);

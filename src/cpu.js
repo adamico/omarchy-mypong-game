@@ -223,7 +223,7 @@ function cpuPlaceShot(p, face, timeLeft, L) {
 function cpuSent(p) {
   const c = p.cpu, touch = p.lastTouch;
   if (!touch || !c.adaptive) return;
-  const shot = touch === 'side' ? 'ricochet' : touch === 'smash' ? 'smash' : touch === 'upright' && c.plan === 'place' ? 'place' : 'plain';
+  const shot = touch === 'side' ? 'ricochet' : touch === 'smash' ? 'smash' : touch === 'plain' && c.plan === 'place' ? 'place' : 'plain';
   c.adaptive.sent(shot, cpuSideOf(p, ball.z, ball.vz, Math.abs(ball.vx)));
 }
 

@@ -1,6 +1,6 @@
 # mypong
 
-Pong with Twists, Smashes and Mishits: a Game Vibes game for [Omarchy](https://omarchy.org), and a 3D version of mypong, a Pong-style game for the Commodore 64.
+Pong with Twists, Smashes and Blocks: a Game Vibes game for [Omarchy](https://omarchy.org), and a 3D version of mypong, a Pong-style game for the Commodore 64.
 
 ![A Match against the CPU: the Paddles come in, the cyan Paddle Twists and Smashes the Ball, which flies off burning](docs/media/demo.gif)
 
@@ -23,15 +23,14 @@ Return the Ball, make long Rallies, and have more Points than your opponent when
 - **Twist**: hold Fire and push up or down. Your Paddle stops and winds up, further the longer you hold.
 - **Swing**: release Fire. The Paddle swings back through upright:
   - off the glowing half, the Ball is **Smashed**. It burns, and the Rally gets faster for good, more the further you wound up.
-  - off the other half, it's a **Mishit**. The Paddle gives way and the Ball leaves slow.
-- **Block**: meet the Ball while still holding Fire, and it leaves square to the turned face.
-- **Stagger**: once a Rally is fast enough, a Smash locks any Paddle that meets it with anything but a Smash or a Mishit.
+  - off the other half, it's a **Block**. The Paddle gives way and the Ball leaves slow, its fire put out.
+- **Stagger**: once a Rally is fast enough, a Smash locks any Paddle that meets it with anything but a Smash or a Block.
 
 Play one player against the CPU, two players on one keyboard, or the **Playground**: practice with no score, where the Court's ends are Walls and each side can be a player, the CPU or empty.
 
 The **CPU opponent** has five **CPU levels**, picked with D on the title screen and shown at the top during a Match: Rookie, Club, Pro and Champion react faster, read the Ball better, get back to the middle sooner and play their Shots more often at each step up. **Adaptive** steps up each time you make it Miss (further when you Ace it) and eases off each time it makes you Miss, telling you when it changes level; it learns which Shots and which side of you make you Miss, and keeps what it has learnt from one visit to the next.
 
-Leave the title screen alone for 10 seconds and **Attract mode** plays a silent Match of two Adaptive CPUs, each starting at a random level and adapting to the other. Press 1, 2 or 3 to play, or any other key for the title. It never touches your Highscore or what your Adaptive opponent has learnt. Besides plain Returns and Smashes the CPU plays **Placed shots** (English aimed away from you) and **Ricochets** (a side touch with the Paddle's end, sending the Ball steep and fast between the Walls).
+Leave the title screen alone for 10 seconds and **Attract mode** plays a silent Match of two Adaptive CPUs, each starting at a random level and adapting to the other. Press 1, 2 or 3 to play, or any other key for the title. It never touches your Highscore or what your Adaptive opponent has learnt. Besides Plain Returns and Smashes the CPU plays **Placed shots** (English aimed away from you) and **Ricochets** (a side touch with the Paddle's end, sending the Ball steep and fast between the Walls).
 
 ## Controls
 

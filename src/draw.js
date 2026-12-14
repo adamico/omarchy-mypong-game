@@ -117,7 +117,7 @@ function drawSpeed() {
     el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
   }
   shownSpeed = speed;
-  const look = ball.smash ? ' · SMASHED' : ball.dull ? ' · MISHIT' : '';
+  const look = ball.smash ? ' · SMASHED' : ball.blocked ? ' · BLOCKED' : '';
   $('speed-value').textContent = phase === 'rally' ? `BALL ${speed.toFixed(1)}` : 'BALL —';
   $('speed-detail').textContent = `×${(speed / SERVE_DX).toFixed(2)} the Serve · Rally ${rallySpeed.toFixed(1)} (+${fmtSteps(smashes)} step${smashes === 1 ? "" : "s"})`
     + (rallySpeed >= STAGGER_DX - 0.01 ? ' · Smashes Stagger' : '') + look;
@@ -242,9 +242,9 @@ function draw(dt, alpha = 1) {
       }
     }
   } else {
-    const base = ball.dull ? C('muted') : C('foreground');
+    const base = ball.blocked ? C('muted') : C('foreground');
     ballMesh.material.color.copy(base); ballMesh.material.emissive.copy(base);
-    ballMesh.material.emissiveIntensity = ball.dull ? 0.2 : (DARK ? 0.9 : 0.25);
+    ballMesh.material.emissiveIntensity = ball.blocked ? 0.2 : (DARK ? 0.9 : 0.25);
     ballMesh.scale.setScalar(1);
   }
   if (introT < INTRO_T) {
@@ -253,7 +253,7 @@ function draw(dt, alpha = 1) {
     ballMesh.scale.setScalar(Math.max(0.001, easeOutBack(bt / INTRO_BALL_POP)) * ballMesh.scale.x);
   }
   if (ballHalo) {
-    ballHalo.visible = glowOn && ballMesh.visible && !ball.dull;
+    ballHalo.visible = glowOn && ballMesh.visible && !ball.blocked;
     ballHalo.position.copy(ballMesh.position);
     ballHalo.material.color.copy(ballMesh.material.color);
     ballHalo.scale.setScalar(ball.smash ? 3.2 * ballMesh.scale.x : 2.2 * ballMesh.scale.x);
@@ -264,7 +264,7 @@ function draw(dt, alpha = 1) {
     const h = trail[(i + 1) * 2];
     g.visible = trailOn && !!h && ballMesh.visible;
     if (h) { g.position.set(h[0], 0.45, h[1]); g.scale.setScalar(0.85 - i * 0.1); }
-    g.material.color.copy(ball.smash ? C('orange') : ball.dull ? C('muted') : C('foreground'));
+    g.material.color.copy(ball.smash ? C('orange') : ball.blocked ? C('muted') : C('foreground'));
     g.material.opacity = (0.35 - i * 0.05) * (ball.smash ? 1.8 : 1) * Math.min(1, Math.hypot(ball.vx, ball.vz) / 20);
   });
 

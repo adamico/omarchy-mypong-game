@@ -40,7 +40,7 @@ const TWIST_SLOPE = [0, 0.12, 0.25, 0.36], TWIST_STEP_T = 0.08, SWING_STEP_T = 0
 // The Swing's pace in steps a second, growing with the wind-up: every Swing then takes as long, so a big
 // wind-up must be let go as late as a flick and cannot be prepared early.
 const swingRate = p => Math.max(1, p.wound) / SWING_STEP_T;
-const SMASH_HITSTOP = 0.03, MISHIT_FACTOR = 0.5;
+const SMASH_HITSTOP = 0.03, BLOCK_FACTOR = 0.5;
 const SERVE_PAUSE = 1, OUT_PAUSE = 0.8;
 const PLAYGROUND_SERVE_PAUSE = 0.35;
 const INTRO_DOT_AT = 0.15, INTRO_DOT_GAP = 0.08, INTRO_DOT_POP = 0.22;
