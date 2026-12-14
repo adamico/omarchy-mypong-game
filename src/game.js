@@ -150,5 +150,5 @@ function toggleMouse() {
   $('mouse-mode').textContent = mouseLabel().toLowerCase();
   notice(mouseLabel());
 }
-const tagText = i => ctrl[i] === 'cpu' ? (ATTRACT() ? cpuTagText(paddles[i]) : 'CPU') : ctrl[i] === 'player' ? (players === 1 ? 'P1' : `P${i + 1}`) : '';
+const tagText = i => ctrl[i] === 'cpu' ? 'CPU' : ctrl[i] === 'player' ? (players === 1 ? 'P1' : `P${i + 1}`) : '';
 

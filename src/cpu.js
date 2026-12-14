@@ -76,8 +76,8 @@ function cpuStats(p) {
   return out;
 }
 const cpuLabel = () => cpuLevel < CPU_ADAPTIVE ? CPU_LEVEL_NAMES[cpuLevel] : `ADAPTIVE (${cpuStats().name} ${cpuSavedAdaptive.skill.toFixed(1)})`;
-// a side's tag in Attract mode: its level as it adapts
-const cpuTagText = p => `ADAPTIVE · ${cpuStats(p).name} ${cpuAdaptiveOf(p).skill.toFixed(1)}`;
+// a side's level in Attract mode, shown in its bottom corner as it adapts
+const cpuLevelText = p => `ADAPTIVE · ${cpuStats(p).name} ${cpuAdaptiveOf(p).skill.toFixed(1)}`;
 const cpuShowLevel = () => { $('cpu-level').textContent = `cpu: ${CPU_LEVEL_NAMES[cpuLevel].toLowerCase()}`; };
 cpuShowLevel();
 function cycleCpuLevel() {

@@ -24,6 +24,12 @@ function reset() {
 
 function showMode() {
   const pg = PLAYGROUND();
+  $('attract-levels').classList.toggle('show', ATTRACT());   // each side's level, in its bottom corner
+  if (ATTRACT()) paddles.forEach((p, i) => {
+    const el = $(`attract-level${i}`);
+    el.textContent = cpuLevelText(p);
+    el.style.color = '#' + p.colour.getHexString();
+  });
   $('mode').textContent = ATTRACT() ? 'ATTRACT MODE' : players === 1 ? `CPU ${cpuLabel()}` : players !== 3 ? ''
     : `PLAYGROUND · CYAN ${ctrl[0].toUpperCase()} · ORANGE ${ctrl[1].toUpperCase()} · CPU ${cpuLabel()}`;
   $('pg').textContent = pg ? '1 / 2 switch a side (player, CPU, empty) · D CPU level · R serve again · − + Rally speed · H hitboxes · X back to the title' : '';

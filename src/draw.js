@@ -135,13 +135,13 @@ function drawTags(dt, onTitle) {
     const el = $(`tag${i}`);
     if (inPlay()) tagT[i] += dt;
     const t = tagT[i] - formedAt;
-    const a = onTitle || ctrl[i] === 'off' || t < 0 ? 0 : t < 0.2 ? t / 0.2 : t < TAG_HOLD || ATTRACT() ? 1 : Math.max(0, 1 - (t - TAG_HOLD) / TAG_FADE);   // Attract mode keeps its tags: they show each side's level
+    const a = onTitle || ctrl[i] === 'off' || t < 0 ? 0 : t < 0.2 ? t / 0.2 : t < TAG_HOLD ? 1 : Math.max(0, 1 - (t - TAG_HOLD) / TAG_FADE);
     el.style.opacity = a;
     if (a <= 0) return;
     el.textContent = tagText(i);
     el.style.color = '#' + p.colour.getHexString();
     _tagPos.set(p.side * (PADDLE_X - 2), 0.45, p.group.position.z).project(camera);
-    const rise = t > TAG_HOLD && !ATTRACT() ? (t - TAG_HOLD) * 14 : 0;
+    const rise = t > TAG_HOLD ? (t - TAG_HOLD) * 14 : 0;
     el.style.transform = `translate(${(_tagPos.x + 1) / 2 * innerWidth}px, ${(1 - _tagPos.y) / 2 * innerHeight - rise}px) translate(-50%, -50%)`;
   });
 }
