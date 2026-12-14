@@ -65,7 +65,6 @@ function newCpu({ level = null, adaptive = null, learns = false, random }) {
   const input = { dir: 0, fire: false, hustle: 1 };
   let touch = null;
   const stats = () => adaptive ? cpuBlend(adaptive.skill) : CPU_LEVELS[level];
-  const name = () => adaptive ? cpuSkillName(adaptive.skill) : CPU_LEVELS[level].name;
 
   // Steers and holds Fire for the Shot it planned, and once the Ball turns back, learns from the Shot it played.
   // A Placed shot drives through the Ball from CPU_DRIVE_T before they meet, so its English is at full speed. A
@@ -180,16 +179,17 @@ function newCpu({ level = null, adaptive = null, learns = false, random }) {
   }
 
   // The Shot it just played, as it met the Ball (not as planned), and the side of its opponent the Ball is going
-  // to, counted once the Ball turns back. With no touch, something else turned the Ball (a Playground end Wall).
+  // to, counted once the Ball turns back: a Block, or a Smash wound up too late, is a Plain Return. With no touch,
+  // something else turned the Ball (a Playground end Wall).
   function cpuCommit({ ball, opponent }) {
     if (!touch || !adaptive || !learns) return;
-    const shot = touch === 'side' ? 'ricochet' : touch === 'smash' ? 'smash' : c.plan === 'place' ? 'place' : 'plain';
+    const shot = touch === 'side' ? 'ricochet' : touch === 'smash' ? 'smash' : touch === 'plain' && c.plan === 'place' ? 'place' : 'plain';
     adaptive.sent(shot, cpuSideOf(opponent, ball.z, ball.vz, Math.abs(ball.vx)));
   }
 
   return {
     // The level it plays at now, and its Adaptive skill (null at a fixed level).
-    get name() { return name(); },
+    get name() { return stats().name; },
     get skill() { return adaptive ? adaptive.skill : null; },
 
     // One step of `dt`, shown `view`: { ball, me, opponent, rally, inRally }, the Ball and both Paddles as they
@@ -210,9 +210,9 @@ function newCpu({ level = null, adaptive = null, learns = false, random }) {
     // eases off; returns the level names before and after if the name changed, else null.
     rallyOver(lost, ace) {
       if (!adaptive || !learns) return null;
-      const was = name();
+      const was = stats().name;
       adaptive.rallyEnded(lost, ace);
-      const now = name();
+      const now = stats().name;
       return now === was ? null : { was, now };
     },
   };

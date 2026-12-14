@@ -270,23 +270,6 @@ function playSideTouch(event) {
   view.squash = Math.max(view.squash, 0.5);
 }
 
-// A Court touch of a CPU side's Paddle, handed to its CPU opponent.
-function cpuTouched(event) {
-  const i = sideIndex(event.paddle);
-  if (ctrl[i] === 'cpu') cpus[i].touched(event);
-}
-
-// Every CPU side told a Rally of a Match ended past player `loser` (an Ace if `ace`): a change of an Adaptive
-// level is told after a delay, except in Attract mode, where the side tags show it.
-function cpuRalliesOver(loser, ace) {
-  cpus.forEach((cpu, i) => {
-    if (ctrl[i] !== 'cpu') return;
-    const change = cpu.rallyOver(loser === i, ace);
-    if (change && !ATTRACT()) cpuTell(`CPU ${loser === i ? 'STEPS UP' : 'EASES OFF'}: ${change.now}`);
-  });
-  showMode();
-}
-
 // The Ball left the Court past side s: the Match scores it, and the jingle and sparks tell whom it went for.
 function miss(s) {
   const loser = s < 0 ? 0 : 1, winner = 1 - loser;

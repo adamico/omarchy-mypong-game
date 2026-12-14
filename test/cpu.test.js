@@ -161,3 +161,11 @@ test('a Ricochet touches the Ball with the Paddle\'s end, not its face, and coun
     assert.ok(!events.some(e => e.type === 'return'));
   }
 });
+
+test('a Block counts as a Plain Return, whatever Shot it planned', () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const adaptive = newAdaptive({ skill: 3 });
+    approach(newCpu({ adaptive, learns: true, random: seeded(seed) }), [{ type: 'return', kind: 'block' }]);
+    assert.deepEqual(adaptive.book.shot.plain, [1, 1], `seed ${seed}`);
+  }
+});

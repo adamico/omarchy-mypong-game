@@ -38,6 +38,24 @@ function cpuBuild(i) {
   return newCpu({ adaptive: cpuSavedAdaptive, learns: players === 1 && i === 1, random });
 }
 
+// A Court touch of a CPU side's Paddle, handed to its CPU opponent.
+function cpuTouched(event) {
+  const i = sideIndex(event.paddle);
+  if (ctrl[i] === 'cpu') cpus[i].touched(event);
+}
+
+// Every CPU side told a Rally of a Match ended past player `loser` (an Ace if `ace`): a change of an Adaptive
+// level is told after a delay, except in Attract mode, where the side tags show it. The mode line is refreshed
+// either way: an Adaptive skill it shows moves on every Rally's end, its level's name less often.
+function cpuRalliesOver(loser, ace) {
+  cpus.forEach((cpu, i) => {
+    if (ctrl[i] !== 'cpu') return;
+    const change = cpu.rallyOver(loser === i, ace);
+    if (change && !ATTRACT()) cpuTell(`CPU ${loser === i ? 'STEPS UP' : 'EASES OFF'}: ${change.now}`);
+  });
+  showMode();
+}
+
 // A CPU level change to tell CPU_NEWS_DELAY after the Miss, once the Points have popped.
 function cpuTell(text) {
   cpuNews = { text, t: CPU_NEWS_DELAY };
