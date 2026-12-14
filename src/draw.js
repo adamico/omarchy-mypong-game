@@ -92,7 +92,7 @@ function drawHitboxes() {
     p.hitBody.visible = on;
     p.hitBody.position.set(p.side * PADDLE_X, HIT_Y, p.z);
     p.hitBody.rotation.y = rotSim(p);
-    const smashZone = p.stroke.twisting || p.stroke.swinging;
+    const smashZone = p.stroke.turned;
     for (const face of p.hitFace) {
       face.visible = on;
       face.position.set(p.side * PADDLE_X, HIT_Y, p.z);
@@ -206,9 +206,8 @@ function draw(dt, alpha = 1) {
     p.group.position.set(p.side * PADDLE_X + p.side * p.give * 0.3 + tremble, 0.45, lerp(p.pz, p.z));
     p.body.material.emissive.copy(p.colour);
     if (p.stagFlash > 0 && Math.floor(clockT * 25) % 2) p.body.material.emissive.copy(C('red'));
-    const turned = p.stroke.twisting || p.stroke.swinging;
-    const swinging = !p.stroke.upright && !p.stroke.staggered;
-    p.body.userData.dim = THREE.MathUtils.damp(p.body.userData.dim ?? 0, swinging ? 1 : 0, 20, dt);
+    const turned = p.stroke.turned;
+    p.body.userData.dim = THREE.MathUtils.damp(p.body.userData.dim ?? 0, p.stroke.inStroke ? 1 : 0, 20, dt);
     p.body.material.emissiveIntensity = ((DARK ? 0.055 : 0.015) + sq * 0.1) * (1 - p.body.userData.dim * 0.75);
     for (const mark of p.marks) {
       const hot = turned && mark.userData.end === p.stroke.face, cold = turned && !hot;

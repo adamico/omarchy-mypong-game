@@ -17,8 +17,8 @@ const saved = {
 
 const FIXED_SEED = launchParam('seed') !== null;
 let _seed = Number(launchParam('seed') ?? Date.now()) >>> 0;
-// Seeded randomness for the rules only, so #seed=1 plays the same round on every run; sparks and other looks
-// use Math.random, so they never change what the rules draw.
+// Seeded randomness for the rules only (the CPU opponent, the Serve, the Backdrop pattern a Serve picks), so
+// #seed=1 plays the same round on every run; sparks, trails and dust use Math.random, so they never change it.
 function random() {
   _seed = (_seed + 0x6d2b79f5) >>> 0;
   let t = Math.imul(_seed ^ (_seed >>> 15), _seed | 1);

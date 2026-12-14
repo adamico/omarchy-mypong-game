@@ -14,11 +14,15 @@ function newStroke() {
     get upright() { return phase === 'upright'; },
     get twisting() { return phase === 'twist'; },
     get staggered() { return phase === 'stagger'; },
+    // Twisting or in a Swing's forward swing: its Backward half is the one that Smashes.
+    get turned() { return phase === 'twist' || phase === 'swing'; },
+    // Somewhere in a Stroke: Twisting, Swinging or settling.
+    get inStroke() { return phase === 'twist' || phase === 'swing' || phase === 'settle'; },
     // In a Swing's forward swing, where it Smashes or Blocks (ADR-0012).
     get swinging() { return phase === 'swing'; },
     // The wind-up the current Swing was let go from, in steps.
     get wound() { return wound; },
-    // The side the face is turned to: -1 or 1, 0 before the first Twist.
+    // The side the face is turned to in the last Twist: -1 or 1, 0 before the first.
     get face() { return face; },
     // The Twist now in steps: positive turned towards the face.
     get amount() { return phase === 'twist' ? step : phase === 'swing' || phase === 'settle' ? t : 0; },
@@ -26,7 +30,7 @@ function newStroke() {
     // One step of `dt` with Fire held or not and the direction pressed (-1, 0 or 1). A Twist begins on a press
     // of Fire with a direction, or on pointing one while a fresh press is still held.
     step(fire, dir, dt) {
-      const outcome = { began: false, stepped: 0, swung: false, wound: 0 };
+      const outcome = { began: false, stepped: 0, swung: false };
       const newPress = fire && !prevFire;
       prevFire = fire;
       if (phase === 'stagger') {
@@ -45,11 +49,12 @@ function newStroke() {
           if (timer <= 0 && step < STROKE_MAX_WIND) { step++; timer = TWIST_STEP_T; outcome.stepped = step; }
         } else {
           phase = 'swing'; wound = step; t = step;
-          outcome.swung = true; outcome.wound = wound;
+          outcome.swung = true;
         }
       } else if (phase === 'swing') {
         t -= dt * swingRate();
-        if (t <= -OVERSHOOT[Math.max(1, wound)]) { t = -OVERSHOOT[Math.max(1, wound)]; phase = 'settle'; }
+        const peak = -OVERSHOOT[Math.max(1, wound)];
+        if (t <= peak) { t = peak; phase = 'settle'; }
       } else if (phase === 'settle') {
         t += dt * swingRate() / 2;
         if (t >= 0) { t = 0; step = 0; phase = 'upright'; pending = false; }
@@ -62,11 +67,12 @@ function newStroke() {
       phase = 'stagger'; step = 0; t = 0; timer = duration; pending = false;
     },
 
-    // Back upright with no Stroke left over, waiting for a fresh press of Fire.
+    // Back upright with no Stroke left over, waiting for a fresh press of Fire. The face's side stays, so a
+    // Paddle drawn mid-turn eases back upright instead of snapping.
     reset() {
-      phase = 'upright'; step = 0; timer = 0; face = 0; pending = false; prevFire = true; wound = 0; t = 0;
+      phase = 'upright'; step = 0; timer = 0; pending = false; prevFire = true; wound = 0; t = 0;
     },
   };
 }
 
-if (typeof module !== 'undefined') module.exports = { newStroke, TWIST_STEP_T, SWING_STEP_T, OVERSHOOT, STROKE_MAX_WIND };
+if (typeof module !== 'undefined') module.exports = { newStroke, TWIST_STEP_T, SWING_STEP_T, STROKE_MAX_WIND };

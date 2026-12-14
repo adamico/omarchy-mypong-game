@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { newStroke, TWIST_STEP_T, SWING_STEP_T } = require('../src/stroke.js');
+const { newStroke, TWIST_STEP_T, SWING_STEP_T, STROKE_MAX_WIND } = require('../src/stroke.js');
 
 const DT = 1 / 120, UP = -1;
 
@@ -32,11 +32,11 @@ function twisted(dir = UP) {
   return stroke;
 }
 
-test('a Twist winds up a step every TWIST_STEP_T, reported each time, and stops at 3', () => {
+test('a Twist winds up a step every TWIST_STEP_T, reported each time, up to STROKE_MAX_WIND', () => {
   const stroke = twisted();
   const grew = hold(stroke, true, 0, 1).map(o => o.stepped).filter(Boolean);
   assert.deepEqual(grew, [2, 3]);
-  assert.equal(stroke.amount, 3);
+  assert.equal(stroke.amount, STROKE_MAX_WIND);
   const stroke2 = twisted();
   hold(stroke2, true, 0, TWIST_STEP_T * 1.5);
   assert.equal(stroke2.amount, 2);
@@ -56,9 +56,8 @@ test('letting go of Fire Swings once, with the wind-up reached, and every Swing 
     const outcomes = [];
     let toUpright = 0;
     do { outcomes.push(stroke.step(false, 0, DT)); if (stroke.amount > 0) toUpright++; } while (stroke.swinging);
-    const swings = outcomes.filter(o => o.swung);
-    assert.equal(swings.length, 1);
-    assert.equal(swings[0].wound, wound);
+    assert.equal(outcomes.filter(o => o.swung).length, 1);
+    assert.equal(stroke.wound, wound);
     assert.ok(Math.abs(toUpright * DT - SWING_STEP_T) <= DT, `wind-up ${wound}: ${toUpright * DT}s`);
   }
 });
@@ -82,7 +81,7 @@ test('a Stagger mid-Twist ends the Stroke and blocks a Twist until it runs out',
   assert.equal(stroke.amount, 0);
   hold(stroke, false, 0, DT);
   const during = hold(stroke, true, UP, 0.3);
-  assert.ok(during.every(o => !o.began) && stroke.staggered);
+  assert.ok(during.every(o => !o.began) && stroke.staggered && !stroke.upright, 'not free to move or Twist');
   hold(stroke, true, UP, 0.25);
   assert.ok(stroke.upright, 'the Stagger ran out');
   assert.ok(!stroke.twisting, 'a Fire held through the Stagger starts no Twist');
