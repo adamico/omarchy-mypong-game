@@ -1,5 +1,6 @@
 'use strict';
 
+const STAGGER_T = 0.5;
 const paddleClamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 // A Paddle's speed one step on, pushed `dir` (-1, 0 or 1) on the keys, capped at `top`.
@@ -19,8 +20,8 @@ function paddleSlope(amount) {
 const paddleTwistAngle = amount => Math.sign(amount) * Math.atan(paddleSlope(Math.abs(amount))) * 1.6;
 
 // A Paddle at its end of the Court, `side` -1 (left) or 1 (right). Other files keep guests on it until they get
-// homes of their own: `cpu` (cpu.js, the CPU opponent's plan), `touching` and `lastTouch` (play.js, a touch of
-// its side counted once, ADR-0013, and the Shot the CPU opponent learns from).
+// homes of their own: `cpu` (cpu.js, the CPU opponent's plan) and `lastTouch` (play.js, the Shot the CPU opponent
+// learns from).
 function newPaddle(side) {
   let z = 0, vz = 0, prevZ = 0, prevRot = 0;
   const stroke = newStroke();
@@ -105,4 +106,4 @@ function paddleDrive(t, d, dt) {
   return { z, t: time };
 }
 
-if (typeof module !== 'undefined') module.exports = { newPaddle, paddleDrive, paddleTwistAngle, TWIST_SLOPE };
+if (typeof module !== 'undefined') module.exports = { newPaddle, paddleDrive, paddleTwistAngle, TWIST_SLOPE, STAGGER_T };

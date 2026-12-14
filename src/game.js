@@ -4,7 +4,6 @@ const WALL_TOP = 1.0, PAGE_Y = -1.7, FLOOR_Y = (WALL_TOP + PAGE_Y) / 2;
 const VIEW_HALF_H = 8.4;
 const WALL_RUN = 0.8;
 const fmtSteps = n => Number.isInteger(n) ? String(n) : n.toFixed(1);
-const STAGGER_T = 0.5;
 const SMASH_HITSTOP = 0.03;
 const SERVE_PAUSE = 1, OUT_PAUSE = 0.8;
 const PLAYGROUND_SERVE_PAUSE = 0.35;
@@ -27,7 +26,7 @@ const ATTRACT = () => players === 0;
 const inPlay = () => state === 'playing' || state === 'attract';
 const CTRL_NEXT = { player: 'cpu', cpu: 'off', off: 'player' };
 let rulesT = 0;
-let paddles, paddleViews, ball, match = null, rally = newRally(), serveTo = -1;
+let paddles, paddleViews, ball, match = null, rally = newRally(), court = newCourt(rally), serveTo = -1;
 // A side's input for its Paddle's next step, as the keys, the mouse or the CPU opponent set it; lastAim is the
 // mouse aim of the step before, to tell a flick that points a Twist.
 const newInput = () => ({ dir: 0, fire: false, aim: undefined, hustle: 1, lastAim: undefined });

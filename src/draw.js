@@ -43,7 +43,6 @@ let clockT = 0;
 let shownSpeed = 0;
 let hitboxes, showHitboxes = false, ballBox;
 const HIT_RED = new THREE.Color(PALETTE.red), HIT_RED_DIM = new THREE.Color(PALETTE.red).lerp(new THREE.Color(PALETTE.background), 0.55);
-const GOAL_X = HALF_W + R * 2;
 const HIT_Y = 0.45;
 function outline(points, colour) {
   const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points),

@@ -38,6 +38,10 @@ _Avoid_: Stage, level, phase, theme
 The Ball struck back across the Court by a Paddle.
 _Avoid_: Hit, save, miss save
 
+**Side touch**:
+A Return off a Paddle's ends or sides instead of its face, counted once however long the Ball stays against it.
+_Avoid_: Knock, side hit, body contact
+
 **Miss**:
 The Ball leaving the Court past a Paddle; both players earn Points and one of the Serves left is used up. A Serve that goes past with no Return is an Ace, not a Miss.
 _Avoid_: Goal, out

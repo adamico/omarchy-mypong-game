@@ -5,6 +5,7 @@ function reset() {
   match = PLAYGROUND() ? null : newMatch();
   backdropStage = -1;
   rally = newRally();
+  court = newCourt(rally, { endWalls: PLAYGROUND() });
   serveTo = -1;
   for (const p of paddles) releasePaddle(p, true);
   ball = { x: 0, z: 0, vx: 0, vz: 0 };
@@ -22,11 +23,11 @@ function reset() {
 
 // A Paddle let go of, as a Match starts (`toMiddle`) or a Playground side changes hands: the Paddle stopped with
 // no Stroke left over, its input and the CPU opponent's guests (paddle.js) cleared. A new Match also forgets its
-// touch and its view's juice; a side changing hands keeps them, so a Ball resting against it stays one touch.
+// view's juice; a side changing hands keeps it. The Court keeps a side changing hands in play, so a Ball resting
+// against it stays one Side touch.
 function releasePaddle(p, toMiddle) {
   if (toMiddle) {
     p.reset();
-    p.touching = false;
     Object.assign(viewOf(p), { squash: 0, give: 0, stagFlash: 0, knockAt: -1 });
   } else p.release();
   inputs[sideIndex(p)] = newInput();
@@ -135,7 +136,7 @@ function update(dt) {
     phaseT -= dt;
     if (phaseT <= 0) launch();
   } else if (phase === 'rally') {
-    moveBall(dt);
+    playCourt(dt);
   } else if (phase === 'out') {
     phaseT -= dt;
     if (phaseT <= 0) {
@@ -208,144 +209,55 @@ function playgroundKeys() {
   return false;
 }
 
-// The Playground's end Walls: the Ball bounces back at the Rally's speed, a Block's slowness and the Fire look
-// end, and the Rally length starts again.
-function endWallBounce(s) {
-  ball.x = 2 * s * (HALF_W - R) - ball.x;
-  ball.vx = -s * rally.wallBounce();
-  sound(200, 0.06, 'square', 160, 0.08);
-  ripple(s * HALF_W, ball.z, 1);
-}
-
-const CAPSULE_HALF = PH - PW / 2, CAPSULE_R = PW / 2;
-const SIDE_PUSH = 0.35;
-// A touch of a Paddle's body, its capsule turned as drawn, where the face test can't see it: the Ball against
-// a Paddle's ends or sides, or a Paddle driven onto a Ball beside it. The touch is a Return (ADR-0013): the Ball
-// deflects off the surface, carried along by SIDE_PUSH of the Paddle's shove, and is never left stalled across
-// the Court or pushed through a Wall. Its knock sounds at most every 0.1 s.
-function sideContact(p) {
-  const s = p.side, px = s * PADDLE_X;
-  const rot = p.rot(), ax = Math.sin(rot), az = Math.cos(rot);
-  const [lx, lz] = p.toLocal(ball.x, ball.z);
-  if (ball.vx * s > 0 && lx * s < -PW / 2 - R * 0.25 && Math.abs(lz) <= PH + R) return;
-  const along = THREE.MathUtils.clamp((ball.x - px) * ax + (ball.z - p.z) * az, -CAPSULE_HALF, CAPSULE_HALF);
-  let nx = ball.x - (px + ax * along), nz = ball.z - (p.z + az * along);
-  const dist = Math.hypot(nx, nz), reach = R + CAPSULE_R;
-  if (dist >= reach + 0.02) { p.touching = false; return; }
-  if (dist >= reach) return;
-  if (dist < 1e-6) { nx = -s; nz = 0; } else { nx /= dist; nz /= dist; }
-  ball.x += nx * (reach - dist); ball.z += nz * (reach - dist);
-  const top = -HALF_H + R, bottom = HALF_H - R;
-  if (ball.z < top || ball.z > bottom) {
-    ball.z = THREE.MathUtils.clamp(ball.z, top, bottom);
-    nx = Math.sign(ball.x - px) || -s; nz = 0;
-    ball.x = px + nx * reach;
-  }
-  const speed0 = Math.hypot(ball.vx, ball.vz);
-  const rz = ball.vz - p.vz, dot = ball.vx * nx + rz * nz;
-  if (dot < 0) {
-    ball.vx -= 2 * dot * nx;
-    ball.vz = rz - 2 * dot * nz + p.vz;
-  }
-  const push = Math.max(0, p.vz * nz) * SIDE_PUSH;
-  const speed = Math.max(speed0, SERVE_DX * 0.5) + push, minVx = speed * 0.4;
-  const speed1 = Math.hypot(ball.vx, ball.vz);
-  if (speed1 > speed) { ball.vx *= speed / speed1; ball.vz *= speed / speed1; }
-  if (Math.abs(ball.vx) < minVx) {
-    const now = Math.max(Math.hypot(ball.vx, ball.vz), minVx);
-    ball.vx = (Math.sign(nx) || Math.sign(ball.vx) || -s) * minVx;
-    ball.vz = (Math.sign(ball.vz) || Math.sign(nz) || 1) * Math.sqrt(now * now - minVx * minVx);
-  }
-  if (dot < 0 || nz === 0) {
-    if (!p.touching) {
-      p.touching = true;
-      p.lastTouch = 'side';
-      if (rally.sideTouch(sideIndex(p)).staggers) staggerPaddle(p);
-    }
-    const view = viewOf(p);
-    if (rulesT - view.knockAt > 0.1) {
-      view.knockAt = rulesT;
-      noise(0.05, 0.16, 1400); sound(260, 0.04, 'triangle', 200, 0.08);
-      ripple(ball.x - nx * R, ball.z - nz * R, 0.6);
-      view.squash = Math.max(view.squash, 0.5);
-    }
+// One step of the Ball on the Court, the Paddles that are off taking no part, with the sound and juice of
+// every event: the Court rules what happens (court.js), this plays it.
+function playCourt(dt) {
+  for (const e of court.step(ball, paddles.filter((p, i) => ctrl[i] !== 'off'), dt)) {
+    if (e.type === 'wall') {
+      sound(240, 0.045, 'square', 200, 0.07);
+      ripple(e.x, e.z, 0.8);
+    } else if (e.type === 'endWall') {
+      sound(200, 0.06, 'square', 160, 0.08);
+      ripple(e.side * HALF_W, e.z, 1);
+    } else if (e.type === 'return') playReturn(e);
+    else if (e.type === 'sideTouch') playSideTouch(e);
+    else if (e.type === 'stagger') {
+      viewOf(e.paddle).stagFlash = STAGGER_T;
+      sound(90, 0.45, 'square', 55, 0.12); shake = Math.max(shake, 0.5);
+    } else if (e.type === 'left') miss(e.side);
   }
 }
 
-// The face test, in the Paddle's turned frame: a Return when the Ball's leading edge crosses the face (the
-// side towards the Net) along its length, PH + R either side of the centre. The Ball's and the face's places
-// before and after the step are compared, so a face swung onto the Ball counts as well as a Ball flying onto
-// it. Returns where along the face it touched (for the segments and the Smash half), or null.
-function faceHit(p, bx0, bz0) {
-  const s = p.side;
-  if (ball.vx * s <= 0) return null;
-  const [lx0] = p.toLocal(bx0, bz0, p.prevZ, p.prevRot);
-  const [lx1, lz1] = p.toLocal(ball.x, ball.z);
-  const before = lx0 * s + R + PW / 2, after = lx1 * s + R + PW / 2;
-  if (!(before <= 0 && after > 0 && Math.abs(lz1) <= PH + R)) return null;
-  [ball.x, ball.z] = p.fromLocal(-s * (PW / 2 + R), lz1);
-  return lz1;
-}
-
-function moveBall(dt) {
-  const px = ball.x, pz0 = ball.z;
-  ball.x += ball.vx * dt;
-  ball.z += ball.vz * dt;
-  const top = -HALF_H + R, bottom = HALF_H - R;
-  if (ball.z < top || ball.z > bottom) {
-    const s = ball.z < top ? -1 : 1;
-    ball.z = 2 * (s < 0 ? top : bottom) - ball.z;
-    ball.vz = -s * Math.abs(ball.vz);
-    sound(240, 0.045, 'square', 200, 0.07);
-    ripple(ball.x, s * HALF_H, 0.8);
-  }
-  for (const [i, p] of paddles.entries()) {
-    if (ctrl[i] === 'off') continue;
-    const along = faceHit(p, px, pz0);
-    if (along !== null) return hit(p, along);
-  }
-  for (const [i, p] of paddles.entries()) if (ctrl[i] !== 'off') sideContact(p);
-  if (PLAYGROUND()) {
-    if (ball.x < -HALF_W + R) endWallBounce(-1);
-    else if (ball.x > HALF_W - R) endWallBounce(1);
-    return;
-  }
-  if (ball.x < -GOAL_X) miss(-1);
-  else if (ball.x > GOAL_X) miss(1);
-}
-
-function staggerPaddle(p) {
-  p.stagger(STAGGER_T); viewOf(p).stagFlash = STAGGER_T;
-  sound(90, 0.45, 'square', 55, 0.12); shake = Math.max(shake, 0.5);
-}
-
-// The Return of a Ball that met p's face `along` from its centre, as the Rally rules it, with its sound and
-// juice. A Smash catches for a blink only, and cracks before its boom, or the boom is heard as arriving after
-// the hit.
-function hit(p, along) {
-  const outcome = rally.faceReturn({
-    player: sideIndex(p), at: along / (PH + R), swinging: p.stroke.swinging, face: p.stroke.face,
-    wound: p.stroke.wound, paddleVz: p.vz, faceAngle: p.side * p.rot(), incoming: Math.abs(ball.vx),
-  });
-  const { kind, wound } = outcome, view = viewOf(p);
+// The sound and juice of a Return off a Paddle's face. A Smash catches for a blink only, and cracks before its
+// boom, or the boom is heard as arriving after the hit.
+function playReturn({ paddle: p, kind, wound, x, z }) {
+  const view = viewOf(p);
   p.lastTouch = kind;
   if (kind === 'plain') {
     shake = Math.max(shake, 0.25); view.squash = 1;
     sound(330 * Math.pow(2, Math.min(rally.steps, 24) / 6), 0.07, 'square', undefined, 0.1);
-    burst(ball.x, ball.z, 10, view.colour, 5);
+    burst(x, z, 10, view.colour, 5);
   } else if (kind === 'smash') {
     hitstop = SMASH_HITSTOP; shake = Math.max(shake, 0.4 + wound * 0.2); view.squash = 1 + wound * 0.3;
     sound(1500, 0.045, 'square', 600, 0.14); noise(0.05, 0.32, 9000);
     sound(170, 0.2, 'sawtooth', 60, 0.13); noise(0.16, 0.14, 2500);
-    burst(ball.x, ball.z, 15 + wound * 15, C('orange'), 7 + wound * 3);
+    burst(x, z, 15 + wound * 15, C('orange'), 7 + wound * 3);
   } else {
     view.give = 1;
     noise(0.15, 0.22, 350); sound(150, 0.16, 'triangle', 70, 0.12);
   }
-  if (outcome.staggers) staggerPaddle(p);
-  ball.vx = outcome.vx;
-  ball.vz = outcome.vz;
-  ripple(ball.x, ball.z, kind === 'smash' ? 2.2 : 1.2);
+  ripple(x, z, kind === 'smash' ? 2.2 : 1.2);
+}
+
+// The knock of a Side touch, at most every 0.1 s however long the Ball stays against the Paddle.
+function playSideTouch({ paddle: p, first, x, z }) {
+  if (first) p.lastTouch = 'side';
+  const view = viewOf(p);
+  if (rulesT - view.knockAt <= 0.1) return;
+  view.knockAt = rulesT;
+  noise(0.05, 0.16, 1400); sound(260, 0.04, 'triangle', 200, 0.08);
+  ripple(x, z, 0.6);
+  view.squash = Math.max(view.squash, 0.5);
 }
 
 // The Ball left the Court past side s: the Match scores it, and the jingle and sparks tell whom it went for.
