@@ -77,7 +77,6 @@ const INTRO_BALL_AT = INTRO_PADDLE_AT + INTRO_PADDLE_POP + INTRO_PADDLE_GROW + 0
 const INTRO_T = INTRO_BALL_AT + INTRO_BALL_POP;
 let introT = INTRO_T;   // time into the opening; INTRO_T once it is over
 const easeOutBack = t => { const c = 1.9; t = THREE.MathUtils.clamp(t, 0, 1) - 1; return 1 + (c + 1) * t * t * t + c * t * t; };   // the Playground serves almost at once: it is for practice, not suspense
-const CPU_REACTION = 0.2, CPU_DEAD = 0.6, CPU_TWIST_LEAD = 0.24, CPU_SWING_LEAD = 0.03, CPU_SMASH = 63 / 255, CPU_COUNTER = 127 / 255;
 const DARK = PALETTE.mode === 'dark';
 const C = name => new THREE.Color(PALETTE[name]);
 const mix = (a, b, t) => C(a).lerp(C(b), t);

@@ -112,7 +112,7 @@ const ACTIONS = {
   left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
   action: ['Space', 'Enter'], fire1: ['Space', 'ShiftLeft', 'KeyF'], fire2: ['Enter', 'ShiftRight', 'NumpadEnter', 'Numpad0'],
   w: ['KeyW'], s: ['KeyS'], aup: ['ArrowUp'], adown: ['ArrowDown'], one: ['Digit1', 'Numpad1'], two: ['Digit2', 'Numpad2'], three: ['Digit3', 'Numpad3'],
-  reserve: ['KeyR'], slower: ['Minus', 'NumpadSubtract'], faster: ['Equal', 'NumpadAdd'], exit: ['KeyX', 'Backspace'], hitbox: ['KeyH'], glow: ['KeyG'], trail: ['KeyL'], title: ['KeyT'], pause: ['Escape', 'KeyP'], leave: ['KeyQ'], mute: ['KeyM'], help: ['Slash'], mouse: ['Digit0', 'KeyO'],
+  reserve: ['KeyR'], slower: ['Minus', 'NumpadSubtract'], faster: ['Equal', 'NumpadAdd'], exit: ['KeyX', 'Backspace'], hitbox: ['KeyH'], glow: ['KeyG'], trail: ['KeyL'], title: ['KeyT'], pause: ['Escape', 'KeyP'], leave: ['KeyQ'], mute: ['KeyM'], help: ['Slash'], mouse: ['Digit0', 'KeyO'], level: ['KeyD'],
 };
 const _held = new Set(), _pressed = new Set(), _stepPressed = new Set();
 let _inStep = false;

@@ -74,6 +74,22 @@ _Avoid_: Return chain, combo, streak, hit count
 The machine playing one Paddle in a one-player Match, or either side in the Playground.
 _Avoid_: AI, computer, bot
 
+**CPU level**:
+How well the CPU opponent plays: Rookie, Club, Pro or Ace, each reacting faster, reading the Ball's arrival better, moving faster and playing Placed shots, Ricochets and Smashes more often than the one before; or Adaptive, which steps up when the player wins a Point and eases off when it does, and leans towards the Shots and the side of the player that have won it Points.
+_Avoid_: Difficulty, skill, AI level
+
+**Shot**:
+What the CPU opponent decides to play as the Ball comes at it: a plain Return, a Smash, a Placed shot or a Ricochet.
+_Avoid_: Move, play, tactic
+
+**Placed shot**:
+A Return whose segment and English are chosen to send the Ball where the opposing Paddle is not.
+_Avoid_: Aimed shot, angle shot
+
+**Ricochet**:
+A Return off a Paddle's end: the Ball is let pass just beside the face, then the Paddle is driven into it, so it leaves steep and faster than the Rally, bouncing between the Walls. Like any touch of a Paddle's side it never speeds the Rally up.
+_Avoid_: Side shot, bank shot, edge hit
+
 **Highscore**:
 The most Points the player has finished a one-player Match with, won or lost, kept from one visit to the next. Two-player Matches, abandoned Matches and the Playground never change it.
 _Avoid_: Best, record, hi-score

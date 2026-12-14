@@ -6,7 +6,7 @@ function reset() {
   servesLeft = MATCH_SERVES; backdropStage = -1;
   rallySpeed = SERVE_DX; smashes = 0;
   serveTo = -1;   // the first Serve always goes to cyan
-  for (const p of paddles) Object.assign(p, { z: 0, vz: 0, dir: 0, fire: false, prevFire: true, twist: 'upright', step: 0, wound: 0, t: 0, timer: 0, pending: false, squash: 0, give: 0, stagFlash: 0, cpu: { plan: 'roll', react: 0 } });
+  for (const p of paddles) Object.assign(p, { z: 0, vz: 0, dir: 0, fire: false, prevFire: true, twist: 'upright', step: 0, wound: 0, t: 0, timer: 0, pending: false, squash: 0, give: 0, stagFlash: 0, hustle: undefined, cpu: { plan: 'roll', react: 0 } });
   ball = { x: 0, z: 0, vx: 0, vz: 0, smash: false, dull: false };
   hitstop = 0;
   trail = [];
@@ -22,9 +22,9 @@ function reset() {
 
 function showMode() {
   const pg = PLAYGROUND();
-  $('mode').textContent = players !== 3 ? ''
-    : `PLAYGROUND · CYAN ${ctrl[0].toUpperCase()} · ORANGE ${ctrl[1].toUpperCase()}`;
-  $('pg').textContent = pg ? '1 / 2 switch a side (player, CPU, empty) · R serve again · − + Rally speed · H hitboxes · X back to the title' : '';
+  $('mode').textContent = players === 1 ? `CPU ${cpuLabel()}` : players !== 3 ? ''
+    : `PLAYGROUND · CYAN ${ctrl[0].toUpperCase()} · ORANGE ${ctrl[1].toUpperCase()} · CPU ${cpuLabel()}`;
+  $('pg').textContent = pg ? '1 / 2 switch a side (player, CPU, empty) · D CPU level · R serve again · − + Rally speed · H hitboxes · X back to the title' : '';
   paddles.forEach((p, i) => { p.group.visible = ctrl[i] !== 'off'; });
   for (const dot of serveDots) dot.visible = !pg;
   for (const wall of endWalls) wall.visible = pg;
@@ -111,7 +111,8 @@ function paddleUpdate(p, dt) {
       return;
     }
     if (!p.dir || Math.sign(p.vz) !== p.dir) p.vz = 0;
-    if (p.dir) p.vz = THREE.MathUtils.clamp(p.vz + p.dir * PADDLE_ACCEL * dt, -PADDLE_SPEED, PADDLE_SPEED);
+    const top = PADDLE_SPEED * (p.hustle ?? 1);   // a CPU level may move slower than a player can
+    if (p.dir) p.vz = THREE.MathUtils.clamp(p.vz + p.dir * PADDLE_ACCEL * dt, -top, top);
     const z = THREE.MathUtils.clamp(p.z + p.vz * dt, -HALF_H + PH, HALF_H - PH);
     if (z !== p.z + p.vz * dt) p.vz = 0;
     p.z = z;
@@ -136,35 +137,7 @@ function paddleUpdate(p, dt) {
   }
 }
 
-// The CPU opponent: plays a Paddle (the right one in a Match, either in the Playground) by a player's rules, with a reaction delay and a plan per approach.
-function cpuThink(p) {
-  const c = p.cpu, s = p.side;
-  if (phase !== 'rally' || ball.vx * s <= 0) { p.dir = 0; p.fire = false; c.plan = 'roll'; return; }
-  if (c.plan === 'roll') {
-    c.react = CPU_REACTION;
-    c.plan = random() < (ballStaggers() ? CPU_COUNTER : CPU_SMASH) ? 'smash' : 'none';   // it never Blocks
-  }
-  if (c.react > 0) { c.react -= STEP; p.dir = 0; return; }
-  const t = (s * (FACE - R) - ball.x) / ball.vx;
-  const predZ = ball.z + ball.vz * Math.max(t, 0);
-  if (p.twist === 'twist' || p.twist === 'swing' || p.twist === 'settle') {
-    p.dir = 0;
-    if (c.plan === 'smash' && p.twist === 'twist' && t <= CPU_SWING_LEAD) p.fire = false;
-    return;
-  }
-  if (p.twist === 'stagger') { p.dir = 0; p.fire = false; return; }
-  p.fire = false;
-  const face = ball.z < p.z ? -1 : 1;
-  const aim = c.plan === 'smash' ? face * PH / 2 : 0;
-  const diff = ball.z - aim - p.z;
-  p.dir = Math.abs(diff) > CPU_DEAD ? Math.sign(diff) : 0;
-  if (c.plan === 'smash' && t <= CPU_SWING_LEAD) { c.plan = 'none'; return; }
-  if (c.plan === 'smash') {
-    const rel = predZ - p.z;
-    const linedAtFace = c.plan === 'smash' ? rel * face > 0.15 && Math.abs(rel) < PH - 0.1 : Math.abs(rel) < PH;
-    if (t <= CPU_TWIST_LEAD && Math.abs(diff) <= CPU_DEAD && linedAtFace) { p.fire = true; p.dir = face; }
-  }
-}
+// The CPU opponent's play (cpuThink) is in cpu.js.
 
 function update(dt) {
   // where things were before this step: draw() blends toward the new spot by how far the frame is into
@@ -227,7 +200,7 @@ function playgroundKeys() {
   for (const [i, action] of [[0, 'one'], [1, 'two']]) if (wasPressed(action)) {
     ctrl[i] = CTRL_NEXT[ctrl[i]];
     const p = paddles[i];
-    Object.assign(p, { dir: 0, vz: 0, fire: false, prevFire: true, twist: 'upright', step: 0, pending: false, cpu: { plan: 'roll', react: 0 } });
+    Object.assign(p, { dir: 0, vz: 0, fire: false, prevFire: true, twist: 'upright', step: 0, pending: false, hustle: undefined, cpu: { plan: 'roll', react: 0 } });
     notice(`${i ? 'ORANGE' : 'CYAN'}: ${ctrl[i].toUpperCase()}`);
     tagT[i] = INTRO_T;
     showMode();
@@ -247,6 +220,7 @@ function playgroundKeys() {
     notice(`SPEED ${fmtSteps(smashes)}${rallySpeed >= STAGGER_DX - 0.01 ? ' · SMASHES STAGGER' : ''}`);
     showMode();
   }
+  if (wasPressed('level')) { cycleCpuLevel(); showMode(); }
   if (wasPressed('hitbox')) { showHitboxes = !showHitboxes; notice(showHitboxes ? 'HITBOXES ON' : 'HITBOXES OFF'); showMode(); }
   if (wasPressed('exit')) { toTitle(); return true; }
   return false;
@@ -433,6 +407,7 @@ function miss(s) {
   const loser = s < 0 ? 0 : 1, winner = 1 - loser;
   const youLost = players === 1 && loser === 0;
   phase = 'out'; phaseT = OUT_PAUSE;
+  cpuPointOver(loser, rallyLen === 0);
   if (rallyLen === 0) {
     pts[winner] += ACE_BONUS;
     pointsBoards[winner].pop = 1;
@@ -469,6 +444,7 @@ function finish() {
 
 function screenInput(code) {
   if (ACTIONS.mouse.includes(code)) { toggleMouse(); return true; }
+  if (ACTIONS.level.includes(code)) { cycleCpuLevel(); return true; }
   const pick = ACTIONS.one.includes(code) ? 1 : ACTIONS.two.includes(code) ? 2 : ACTIONS.three.includes(code) ? 3 : 0;
   if (pick) {
     players = pick;
