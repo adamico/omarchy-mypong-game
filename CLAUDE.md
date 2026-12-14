@@ -1,3 +1,7 @@
+## Code layout
+
+The game is plain scripts in `src/`, loaded in order by `index.html` with `<script src>` (ADR-0010), not one inline script: this overrides the omarchy-make-game skill's one-file rule. Edit the game in `src/`, not by inlining code back into `index.html`, and use no `import` or `export`: the page must keep playing when opened from `file://`. A new file needs its own `<script>` tag, placed after every file it uses at load time.
+
 ## Agent skills
 
 ### Issue tracker
