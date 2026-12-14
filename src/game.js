@@ -22,6 +22,7 @@ const WALL_RUN = 0.8;   // how far the Walls reach past the Court's open ends: t
 const HALF_W = 16, HALF_H = 9.6, R = 0.4, PH = 2.1, PW = 0.8;   // Court half-size, Ball radius, Paddle half-height, width
 const PADDLE_X = 14, FACE = PADDLE_X - PW / 2;                     // Paddle centre and its face, from the Net
 const PADDLE_SPEED = 15, PADDLE_ACCEL = 190;
+const PADDLE_MAX_Z = HALF_H - PH;   // how far from the middle a Paddle's centre can go, its end against a Wall
 // ADR-0008: only a Smash speeds the Rally up, by its wind-up's SMASH_GAIN; past STAGGER_DX (3 steps) a Smashed
 // Ball Staggers any Paddle that meets it with anything but a Smash or a Mishit.
 const SERVE_DX = 7.5, SMASH_STEP = 3.75, STAGGER_DX = 18.75, MAX_DX = 120;
@@ -115,7 +116,7 @@ addEventListener('pointermove', event => {
   mouseLive = true;
   // while the Paddle is Twisted, Swinging or Staggered it stands still, so the aim does too: no jump after
   const held = paddles?.[mouseFor === 2 ? 1 : 0];
-  if (locked() && held?.twist === 'upright') lockZ = THREE.MathUtils.clamp(lockZ + event.movementY * (HALF_H * 2) / (innerHeight * 0.75), -HALF_H + PH, HALF_H - PH);
+  if (locked() && held?.twist === 'upright') lockZ = THREE.MathUtils.clamp(lockZ + event.movementY * (HALF_H * 2) / (innerHeight * 0.75), -PADDLE_MAX_Z, PADDLE_MAX_Z);
 });
 document.addEventListener('pointerlockchange', () => {
   if (locked()) { const p = paddles[mouseFor === 2 ? 1 : 0]; lockZ = p.z; }

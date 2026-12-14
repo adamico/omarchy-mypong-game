@@ -129,7 +129,6 @@ function drawSpeed() {
 // each tag sits on the Net side of its Paddle, follows it, appears once the Paddle has formed, then fades
 const _tagPos = new THREE.Vector3();
 $('mouse-mode').textContent = mouseLabel().toLowerCase();
-$('cpu-level').textContent = `cpu: ${CPU_LEVEL_NAMES[cpuLevel].toLowerCase()}`;
 function drawTags(dt, onTitle) {
   const formedAt = INTRO_PADDLE_AT + INTRO_PADDLE_POP + INTRO_PADDLE_GROW * 0.5;
   paddles.forEach((p, i) => {

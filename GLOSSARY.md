@@ -75,8 +75,8 @@ The machine playing one Paddle in a one-player Match, or either side in the Play
 _Avoid_: AI, computer, bot
 
 **CPU level**:
-How well the CPU opponent plays: Rookie, Club, Pro or Ace, each reacting faster, reading the Ball's arrival better, moving faster and playing Placed shots, Ricochets and Smashes more often than the one before; or Adaptive, which steps up when the player wins a Point and eases off when it does, and leans towards the Shots and the side of the player that have won it Points.
-_Avoid_: Difficulty, skill, AI level
+How well the CPU opponent plays: Rookie, Club, Pro or Champion, each reacting faster, reading the Ball's arrival better, moving faster and playing Placed shots, Ricochets and Smashes more often than the one before; or Adaptive, which steps up each time it Misses or is Aced and eases off each time the player is, and leans towards the Shots, and the side of the player, that have made the player Miss.
+_Avoid_: Difficulty, skill, AI level, Ace (an Ace is a Serve)
 
 **Shot**:
 What the CPU opponent decides to play as the Ball comes at it: a plain Return, a Smash, a Placed shot or a Ricochet.

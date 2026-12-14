@@ -6,7 +6,8 @@ function reset() {
   servesLeft = MATCH_SERVES; backdropStage = -1;
   rallySpeed = SERVE_DX; smashes = 0;
   serveTo = -1;   // the first Serve always goes to cyan
-  for (const p of paddles) Object.assign(p, { z: 0, vz: 0, dir: 0, fire: false, prevFire: true, twist: 'upright', step: 0, wound: 0, t: 0, timer: 0, pending: false, squash: 0, give: 0, stagFlash: 0, hustle: undefined, cpu: { plan: 'roll', react: 0 } });
+  for (const p of paddles) Object.assign(p, { z: 0, vz: 0, dir: 0, fire: false, prevFire: true, twist: 'upright', step: 0, wound: 0, t: 0, timer: 0, pending: false, squash: 0, give: 0, stagFlash: 0 });
+  for (const p of paddles) cpuReset(p);
   ball = { x: 0, z: 0, vx: 0, vz: 0, smash: false, dull: false };
   hitstop = 0;
   trail = [];
@@ -80,7 +81,7 @@ function readInput() {
       } else if (mouseLive) {
         const hit = pickPlane(0.45);
         if (hit) {
-          const aim = THREE.MathUtils.clamp(hit.z, -HALF_H + PH, HALF_H - PH), moved = aim - (p.lastAim ?? aim);
+          const aim = THREE.MathUtils.clamp(hit.z, -PADDLE_MAX_Z, PADDLE_MAX_Z), moved = aim - (p.lastAim ?? aim);
           p.dir = Math.abs(moved) > 0.03 ? Math.sign(moved) : 0;   // the flick's way, for a Twist
           p.aim = p.lastAim = aim;
         }
@@ -113,7 +114,7 @@ function paddleUpdate(p, dt) {
     if (!p.dir || Math.sign(p.vz) !== p.dir) p.vz = 0;
     const top = PADDLE_SPEED * (p.hustle ?? 1);   // a CPU level may move slower than a player can
     if (p.dir) p.vz = THREE.MathUtils.clamp(p.vz + p.dir * PADDLE_ACCEL * dt, -top, top);
-    const z = THREE.MathUtils.clamp(p.z + p.vz * dt, -HALF_H + PH, HALF_H - PH);
+    const z = THREE.MathUtils.clamp(p.z + p.vz * dt, -PADDLE_MAX_Z, PADDLE_MAX_Z);
     if (z !== p.z + p.vz * dt) p.vz = 0;
     p.z = z;
   } else if (p.twist === 'twist') {
@@ -147,6 +148,7 @@ function update(dt) {
   if (wasPressed('mouse')) toggleMouse();
   if (PLAYGROUND() && playgroundKeys()) return;
   if (hitstop > 0) { hitstop -= dt; return; }
+  cpuTick(dt);
   if (introT < INTRO_T) introStep(dt);
   readInput();
   for (const p of paddles) { p.prevRot = rotSim(p); p.prevZ = p.z; }   // where each face was, for the sweep test
@@ -200,7 +202,8 @@ function playgroundKeys() {
   for (const [i, action] of [[0, 'one'], [1, 'two']]) if (wasPressed(action)) {
     ctrl[i] = CTRL_NEXT[ctrl[i]];
     const p = paddles[i];
-    Object.assign(p, { dir: 0, vz: 0, fire: false, prevFire: true, twist: 'upright', step: 0, pending: false, hustle: undefined, cpu: { plan: 'roll', react: 0 } });
+    Object.assign(p, { dir: 0, vz: 0, fire: false, prevFire: true, twist: 'upright', step: 0, pending: false });
+    cpuReset(p);
     notice(`${i ? 'ORANGE' : 'CYAN'}: ${ctrl[i].toUpperCase()}`);
     tagT[i] = INTRO_T;
     showMode();
@@ -289,6 +292,7 @@ function sideContact(p) {
     // Return does, and it ends a Smash's or a Mishit's look; it never speeds the Rally up
     if (!p.touching) {
       p.touching = true;
+      p.lastTouch = 'side';
       const staggers = ballStaggers();
       ball.smash = false; ball.dull = false;
       rallyLen++;
@@ -361,6 +365,7 @@ function hit(p, along) {
   // no Block: a Paddle still held in its Twist returns the Ball plainly; only the Swing changes the Return
   if (p.twist === 'swing') kind = (Math.sign(rel) || p.face) === p.face ? 'smash' : 'mishit';
   const staggered = kind === 'upright' && ballStaggers();
+  p.lastTouch = kind;   // how this Paddle last touched the Ball: 'upright', 'smash', 'mishit', or 'side'
   // The face line's tilt, as the angle its outward normal makes with straight across the Court (towards the
   // top Wall negative): every Return leaves relative to it. A Return's angle on the face (its segment and
   // English, or square to it for a Smash or a Mishit) is turned by this, then held within RETURN_MAX_ANGLE,
@@ -407,7 +412,7 @@ function miss(s) {
   const loser = s < 0 ? 0 : 1, winner = 1 - loser;
   const youLost = players === 1 && loser === 0;
   phase = 'out'; phaseT = OUT_PAUSE;
-  cpuPointOver(loser, rallyLen === 0);
+  cpuRallyOver(loser, rallyLen === 0);
   if (rallyLen === 0) {
     pts[winner] += ACE_BONUS;
     pointsBoards[winner].pop = 1;
