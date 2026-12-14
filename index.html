@@ -331,7 +331,7 @@ const WALL_RUN = 0.8;   // how far the Walls reach past the Court's open ends: t
 const HALF_W = 16, HALF_H = 9.6, R = 0.4, PH = 2.1, PW = 0.8;   // Court half-size, Ball radius, Paddle half-height, width
 const PADDLE_X = 14, FACE = PADDLE_X - PW / 2;                     // Paddle centre and its face, from the Net
 const PADDLE_SPEED = 15, PADDLE_ACCEL = 190;
-// ADR-0005: only a Smash speeds the Rally up, by a fixed step; past STAGGER_DX (the 3rd Smash) a Smashed
+// ADR-0008: only a Smash speeds the Rally up, by its wind-up's SMASH_GAIN; past STAGGER_DX (3 steps) a Smashed
 // Ball Staggers any Paddle that meets it with anything but a Smash or a Mishit.
 const SERVE_DX = 7.5, SMASH_STEP = 3.75, STAGGER_DX = 18.75, MAX_DX = 120;
 // A Smash's speed-up, in SMASH_STEPs, by how far the Paddle was wound when fire was let go (Twist level 1-3):
@@ -399,7 +399,7 @@ const PLAYGROUND = () => players === 3;
 const CTRL_NEXT = { player: 'cpu', cpu: 'off', off: 'player' };
 // smashes: the Rally's speed-up so far, in SMASH_STEPs (fractional: each Smash adds its SMASH_GAIN)
 let paddles, ball, pts = [0, 0], returns = [0, 0], rallyLen = 0, rallySpeed = SERVE_DX, smashes = 0, servesLeft = MATCH_SERVES, serveTo = -1;
-// The Backdrop (ADR-0006): a faint pattern on the Court, one of four stages chosen by the Serves left,
+// The Backdrop (ADR-0006): a faint pattern on the Court, one of four picked at random at each Serve,
 // 8 frames each, still during a Serve and stepping faster with each Smash. Made in C64 pixels by the same
 // functions as tools/backdrop.py: a block repeating every 32x32 pixels, multicolour pixels 2 wide.
 const BACKDROP_STAGES = 4;                          // circles, diamonds, nested diamonds, breathing squares

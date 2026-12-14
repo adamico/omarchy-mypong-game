@@ -1,0 +1,145 @@
+# mypong
+
+A Pong-style two-player ball-and-paddle game in the browser, played from Game Vibes. It is a version of the Commodore 64 game mypong (`adamico/mypong`), and this glossary began as a copy of that game's; from here on the two change separately. Terms follow the vocabulary of the original video games as told on [The PONG Story](https://www.pong-story.com/intro.htm) (Tennis for Two, Magnavox Odyssey, Atari Pong).
+
+## On the court
+
+**Court**:
+The playfield the Ball moves in, bounded by two Walls and open at each Paddle's end, except in the Playground.
+_Avoid_: Field, arena, screen
+
+**Paddle**:
+A player's on-screen piece that moves along its end of the Court and returns the Ball.
+_Avoid_: Bat, player spot, pad
+
+**Ball**:
+The single moving object the players return to each other.
+_Avoid_: Puck, ball spot
+
+**Net**:
+The central vertical line splitting the Court into the two players' sides; drawn only, the Ball passes through it.
+_Avoid_: Central line, divider
+
+**Wall**:
+An edge of the Court that the Ball bounces off: the top and bottom, and in the Playground both ends too.
+_Avoid_: Border, edge
+
+**Backdrop**:
+The faint, moving pattern behind the Court's empty space, drawn under the Net, the Points and the pieces in play. A Serve chooses which Backdrop pattern shows. It is still while the Ball waits to be served, and moves faster as the Rally's speed climbs with each Smash.
+_Avoid_: Arena, background, wallpaper
+
+**Backdrop pattern**:
+One of the Backdrop's four patterns, a different one picked at random at each Serve and kept until the next.
+_Avoid_: Stage, level, phase, theme
+
+## Play and scoring
+
+**Return**:
+The Ball struck back across the Court by a Paddle.
+_Avoid_: Hit, save, miss save
+
+**Miss**:
+The Ball leaving the Court past a Paddle; both players earn Points and one of the Serves left is used up. A Serve that goes past with no Return is an Ace, not a Miss.
+_Avoid_: Goal, out
+
+**Ace**:
+A Serve that goes past the receiving player with no Return; the opponent earns bonus Points and the Serve is taken again, using up none of the Serves left.
+_Avoid_: Missed serve, let
+
+**Points**:
+What a player earns on every Miss for their Returns in that Rally: the full rate per Return when the opponent missed, half the rate when they missed themselves; plus a bonus for every Ace the opponent concedes.
+_Avoid_: Score, prize
+
+**Match**:
+One game between two players, from both players' Points at zero until no Serves are left; the player with more Points wins, with extra Serves while the Points are level.
+_Avoid_: Game, set, round
+
+**Serves left**:
+The Serves remaining in the current Match, 9 at its start and shown on the Court; each Miss uses one up.
+_Avoid_: Balls left, lives, credits
+
+**Serve**:
+The Ball being put into play from the centre of the Court, towards the player who suffered the last Miss.
+_Avoid_: Kick-off, launch, drop
+
+**Rally**:
+The run of Returns from a Serve until the Ball leaves the Court, or in the Playground meets an end Wall; the Ball gets faster with every Smash, and only then, by more the further the Paddle was wound up.
+_Avoid_: Volley, exchange
+
+**Rally length**:
+The number of Returns made so far in the current Rally, by both players together; shown on the Court during the Rally and kept after the Miss, so players can see what the Rally is worth in Points.
+_Avoid_: Return chain, combo, streak, hit count
+
+**CPU opponent**:
+The machine playing one Paddle in a one-player Match, or either side in the Playground.
+_Avoid_: AI, computer, bot
+
+**Highscore**:
+The most Points the player has finished a one-player Match with, won or lost, kept from one visit to the next. Two-player Matches, abandoned Matches and the Playground never change it.
+_Avoid_: Best, record, hi-score
+
+**Playground**:
+Practice outside any Match: no Points and no Serves left, both ends of the Court closed by Walls, and the Rally's speed set by hand, carried from one Rally to the next. Each side is played by a player, the CPU opponent or no one (an empty side), changed while it runs.
+_Avoid_: Practice mode, sandbox, free play
+
+## Ball control
+
+**Segmented paddle**:
+A Paddle split into segments where the segment the Ball strikes sets the angle of the return.
+_Avoid_: Hit zones
+
+**English**:
+Angle a player puts on the Ball at the moment of the return: the Ball's angle comes from the segment of the Segmented paddle it strikes, pushed further in the direction the Paddle is moving.
+_Avoid_: Spin, curve
+
+**Twist**:
+The Paddle wound up on the spot while its player holds Fire: it stops moving and turns, a little more each moment up to a limit, so its face points up or down, whichever way the player pointed it when the Twist began, with a key or a flick of the mouse; pointed neither way there is no Twist. Releasing Fire swings it back upright.
+_Avoid_: Twist the pad, tilt, windup (for the whole move), super hit, power shot
+
+**Swing**:
+The Paddle swinging back through upright and past it, further the more it was wound up, then settling upright, after its player releases Fire from a Twist.
+_Avoid_: Release, unwind
+
+**Backward half**:
+The half of a turned Paddle on the side its face is turned to, leaning away from the Net; in a Swing it moves towards the Net, into the Ball.
+_Avoid_: Back, rear half
+
+**Forward half**:
+The other half of a turned Paddle, leaning towards the Net; in a Swing it moves away from the Net, giving way under the Ball.
+_Avoid_: Front half
+
+**Block**:
+A Return made off a Paddle in a Twist, with Fire still held: the Ball leaves orthogonal to the turned face.
+_Avoid_: Guard, parry, angled shot
+
+**Smash**:
+A Return made in a Swing's forward swing off the Backward half: the Ball leaves orthogonal to the Paddle's face, and the Rally gets faster for the rest of the Rally, by more the further the Paddle was wound up.
+_Avoid_: Super hit, power shot, spike
+
+**Fire look**:
+How a Smashed Ball looks until it next touches a Paddle or leaves the Court: burning and flickering, with a fire trail behind it.
+_Avoid_: Flame mode, burning ball, power-up
+
+**Mishit**:
+A Return made in a Swing's forward swing off the Forward half, which gives way and soaks up the Ball's energy: the Ball leaves orthogonal to the Paddle's face at a fraction of the speed it arrived at, never slower than a Serve, until it next touches a Paddle. A Mishit of a Smash cancels the Smash, though the Rally keeps the speed that Smash gave it.
+_Avoid_: Miss (the Ball leaving the Court), dud, soft shot, drop shot
+
+**Stagger**:
+A Paddle locked upright for a few moments, unable to move or Twist, after a Smash fast enough meets it with anything but a Smash or a Mishit; the Ball still goes back.
+_Avoid_: Stun, recoil, jolt
+
+## Input
+
+**Fire**:
+The button a player holds to Twist their Paddle and releases to Swing it: a key or the mouse button.
+_Avoid_: Action, trigger
+
+## Sound
+
+**Sound**:
+All of the game's Sound effects, which players can turn off and on again at any time.
+_Avoid_: Audio, volume, mute
+
+**Sound effect**:
+A short sound marking one event of play (a Return, Wall bounce, Miss, Ace, Twist, Smash, Mishit, Stagger or Serve).
+_Avoid_: SFX (in prose), beep, jingle
